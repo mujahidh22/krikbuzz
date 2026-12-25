@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsc -p apps/web && vite build apps/web --outDir ../../dist/web --emptyOutDir",
     "start": "node dist/apps/api/main.js",
     "db:setup": "node dist/packages/database/setup.js",
     "test": "node --test dist/tests/*.test.js"

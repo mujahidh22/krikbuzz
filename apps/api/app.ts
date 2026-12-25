@@ -41,6 +41,7 @@ export function createApp(db: Pool) {
     console.error("Request failed", error instanceof Error ? error.message : "unknown")
     res.status(503).json({ error: { code: "UNAVAILABLE", message: "Match temporarily unavailable" } })
   }
+  app.use(express.static("dist/web"))
   app.use(onError)
   return app
 }

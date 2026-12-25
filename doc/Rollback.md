@@ -1,10 +1,14 @@
 # Rollback
 
-**F001 baseline** — Local commit `0724e75` is the documentation-only snapshot before application edits. Stop the project with `docker compose down` and retain volumes. Revert the F001 code commit if necessary. The baseline contains no runnable service.
+**F001 baseline** — Local commit `0724e75` is the documentation-only snapshot before application edits. Stop the project with `docker compose down` and retain volumes. Revert the F001 code commit `70eec0e` if necessary. The baseline contains no runnable service.
 
 1. Check the working tree and identify the affected work item. Preserve unrelated changes and database backups.
 2. Revert only that change or restore its specific files from the recorded known-good revision. Keep the session records up to date.
 3. Stop incompatible writers before any schema recovery. Do not delete a database volume or reset delivery history. Prefer a compatible corrective migration.
 4. Recheck startup, health and demo sequence continuity where available. Record what was restored, tests and remaining risks in the handover.
 
-**F002 baseline** — `70eec0e` runs the health service. Stop the new writer, revert its application changes and rebuild. Retain the additive history tables and cursor. Check health, rerun setup and compare the match head before re-enabling a writer.
+**F002 baseline** — `70eec0e` runs the health service. Stop the new writer, revert its application changes in `f91b668` and rebuild. Retain the additive history tables and cursor. Check health, rerun setup and compare the match head before re-enabling a writer.
+
+**F003 baseline** — `f91b668` serves health, scoring and HTTP replay. Reverting the live UI and hub requires no schema downgrade. Rebuild the app and verify a new delivery and uninterrupted replay from the last saved cursor.
+
+**Client fixes B001 and B002** — Included in F003. If recovery or rendering regresses, revert the F003 commit to the HTTP-only baseline above or patch the client using `apps/web/src/useMatch.ts`, `apps/web/src/main.tsx`, `packages/contracts/recovery.ts` and `packages/domain/feed.ts` together. Run the recovery tests, then disconnect through a game boundary. Never rewind the database cursor to match a client.

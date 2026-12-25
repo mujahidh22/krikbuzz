@@ -1,6 +1,6 @@
 # Execution flow
 
-**Active change** — F002, F002 complete locally. Next attach the socket hub to the after-commit callback.
+**Latest change** — F003 and the two client recovery fixes. The diagram in [architecture](architecture.md) includes later services. The paths below are implemented.
 
 ## Startup and health
 
@@ -16,3 +16,11 @@
 2. `tick()` locks the due row, reads state, calls `simulate()` and `deliver()` in `packages/domain/cricket.ts` and adds one sequence number. `deliver()` returns the closing event separately from the next state.
 3. Insert into `balls` and update `matches` in one transaction. A failed update rolls back both. Only after commit may the scheduler report a sequence.
 4. Express routes in `apps/api/app.ts` call `matches()`, `snapshot()` or `head()` and `range()`. Replay captures the head once and streams ascending batches of 256. Snapshot reads the latest 80 through its own captured head.
+
+## Live handoff and rendering
+
+1. `apps/api/main.ts` calls `attachHub()` in `apps/api/hub.ts` on the Express HTTP server. Upgrade validation checks origin, path, cursor and match. After registration, a second head read includes any concurrent commit.
+2. `startScheduler()` passes each committed event to `hub.publish()`. Contiguous live events go straight to available sockets. `drain()` reads ranges through the highest requested sequence during replay. A 250 ms reconciliation check repairs a missed wake-up.
+3. Express serves Vite output. `apps/web/src/main.tsx` mounts `App`. `useMatch()` in `useMatch.ts` fetches the snapshot, opens `/ws`, then reduces each contiguous ball. `Scoreboard` and `Feed` render from the same state.
+4. `packages/contracts/recovery.ts` calls `synchronize()` on startup and reconnect. It gets HTTP replay for a saved cursor and a fresh snapshot on an invalid one. `packages/domain/feed.ts` applies live and recovered balls through `applyBall()`. `previousFinish()` keeps the winning ball separate from the new innings.
+5. `tests/hub.test.ts` covers a rejected cursor, duplicate publication, missed notifications and two concurrent sockets during a deliberately paused replay. `tests/recovery.test.ts` covers HTTP repair and rollover. `tests/live.mjs` exercises an already running app, outside the isolated integration suite.

@@ -10,13 +10,13 @@
 
 ## Build order
 
-Mark each milestone complete only after its checks pass. Keep each milestone runnable and commit it with passing tests. Complete the mandatory release before optional features. Start bonus work with the offline PWA, which reuses the saved scorecard and replay cursor.
+Mark each milestone complete only after its checks pass. [Feature records](Feature.md) and [bug records](Bug.md) preserve the evidence. Keep each milestone runnable and commit it with passing tests. Complete the mandatory release before optional features. Start bonus work with the offline PWA, which reuses the saved scorecard and replay cursor.
 
 | Done | Order | Deliverable | Completion check |
 | --- | --- | --- | --- |
 | ☑ | 1 | TypeScript workspace, Express 5, Compose, PostgreSQL migrations, shared contracts, seed, health, CI definition | Clean local startup, health and idempotent seed verified in [F001](Feature.md). Hosted CI and provider quota remain open. |
 | ☑ | 2 | M2 scoring library, automatic simulator, match reads, snapshot, replay | Compare the hand-checked over with stored projections and replay. Verify multiple loops, restart, and recovery after a failed transaction. |
-| ☐ | 3 | M3 socket hub and first mobile score/feed screen | Verify Express and `ws` share one port and invalid upgrades are rejected. Run the replay race, slow-reader test and 50-client test on staging. Expose only public reads and the live feed at this stage. |
+| ☐ | 3 | M3 socket hub and first mobile score/feed screen | [F003](features/F003-live-screen.md) passed local browser checks and 5,000 ordered frame receipts. Local replay race and paused-reader tests passed. External staging and sustained backpressure checks are open. |
 | ☐ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
 | ☐ | 5 | M4 prediction transactions, settlement, leaderboard and UI | Prove uniqueness, first-ball locking, exact bucket edges, void handling, live updates, and retry safety. |
 | ☐ | 6 | M5 chat history, live events, limiter and AI moderation | Prove the sixth send is rejected, abuse returns 422, and blocked messages never appear on another client. |
@@ -144,6 +144,8 @@ The wide locks over 1 immediately. A leads with 9, B has 2, C has 0, and extras 
 Also test a tie, all out, an over starting with a no-ball, odd runs on the last legal ball, and a chase ending on the sixth legal delivery. Use a seeded generator and compare stored projections with replay after restarts.
 
 ### Live delivery baseline
+
+For a local run, leave the app running and execute `docker compose exec -T app node tests/live.mjs`. It measures 50 clients over 100 automatic deliveries using the server container clock. This takes about four minutes. Avoid restarting the service during a baseline. The public release test below also requires external timing and separate recovery evidence.
 
 1. Record the revision, host region, topology, public URL, test time and clock uncertainty. Use a harness outside the deployment network. Measure server-to-client clock offset before and after the run.
 2. Connect 50 named clients from a recent cursor. Finish replay and record raw frame arrivals before any client deduplication. Obtain the current head `S` from HTTP after all clients are ready.

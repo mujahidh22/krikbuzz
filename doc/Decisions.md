@@ -21,3 +21,23 @@ Use Node 24 in Docker, a single npm lockfile and TypeScript compilation for the 
 ## 2026-12-25 · D005 · F002 deterministic scoring and history
 
 Separate a pure delivery reducer from outcome selection. Tests supply exact deliveries. Keep a compact JSONB score projection on the match alongside the immutable ball log. Store the resulting transition on each closing ball to replay across innings without consulting today's state. Use the ordered ball log itself as the durable dispatch source for the initial ball-only feed. Separate outbox and worker tasks become necessary when additional event types arrive. This avoids duplicate writes during the first slice.
+
+## 2026-12-25 · D006 · F003 ordered dispatch
+
+Each socket uses a cursor and a highest requested sequence. During replay, new commits raise that target. A single drain loop reads contiguous ranges until caught up. The database log absorbs gaps so a slow phone needs no unbounded memory queue. Share each live event across its room, poll room heads for missed wake-ups and bound transport backlogs.
+
+## 2026-12-25 · D007 · First match screen
+
+Use the approved React DOM and Vite build alongside Express on one origin. Use a hand-drawn vector stadium and native CSS. Reserve only working interactions for this slice. Feed copy describes stored outcomes locally while the planned AI service remains pending.
+
+## 2026-12-25 · D008 · Reconnect and closing scores
+
+For B001, replay via HTTP from the saved cursor before resubscribing. Retain the cursor on transient errors. Only a confirmed 400 discards it. For B002, show the previous finish separately so it cannot be misread as a ball of the new innings. Shared TypeScript functions let the browser and regression tests exercise the same reducer.
+
+## 2026-12-25 · D009 · Git ownership
+
+The sandbox's initial Git directory had a different owner from the user workspace. Scoped Git commands were used for the first commits. Reassigned just the new `.git` directory to the existing project owner and verified ordinary Git status for that user. No global trust setting changed.
+
+## 2026-12-25 · D010 · Deterministic recovery test
+
+Allow the hub's batch reader to be provided by a test. Pause it with ES2024 `Promise.withResolvers` on Node 24 after sequence 42, while real PostgreSQL writes and WebSocket frames continue. This forces the race without relying on machine timing. Production still uses the shared database range query.

@@ -8,7 +8,7 @@ Start from the documentation-only workspace. Deliver an Express 5 health endpoin
 
 ## Work and evidence
 
-- Inspected the workspace. It contains only the architecture and plan. The Linux Docker engine is unavailable. Investigate runtime options before choosing how to test.
+- Inspected the workspace. It initially contained only the architecture and plan. The Linux Docker engine was offline.
 - Acceptance checks include a clean startup, exact health JSON and two seed runs with the same match and no lost state.
 - Docker Desktop started successfully. The Node image resolved the approved packages into a lockfile. Added Compose, a migration transaction, repeatable seed, Express health route and CI definition. Both containers became healthy after `docker compose up --build --wait`. The host health request returned the expected status.
 - `docker compose exec -T app npm test` passed both checks, including two concurrent initializations preserving sequence 42. Hosted CI, deployment and provider capacity remain unverified.
@@ -18,3 +18,4 @@ Start from the documentation-only workspace. Deliver an Express 5 health endpoin
 Create a new `doc/features/FNNN-short-title.md` for each later feature. Link it here and in the handover while active. Include scope, attempted approaches, outcomes, verification and outstanding work.
 
 - [F002 · Live demo and replay](features/F002-live-match.md)
+- [F003 · Live screen and recovery](features/F003-live-screen.md)

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 290">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#101e45"/><stop offset=".52" stop-color="#365bb5"/><stop offset=".76" stop-color="#a697d0"/><stop offset="1" stop-color="#4d77bd"/>
+  </linearGradient>
+  <radialGradient id="glow"><stop stop-color="#e9fcff" stop-opacity=".95"/><stop offset=".38" stop-color="#c3e4ff" stop-opacity=".4"/><stop offset="1" stop-color="#5d9bff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="turf" x2="0" y2="1"><stop stop-color="#4bd7b2"/><stop offset="1" stop-color="#0b556b"/></linearGradient>
+  <linearGradient id="beam" x2="0" y2="1"><stop stop-color="#c5eeff" stop-opacity=".28"/><stop offset="1" stop-color="#abc7ff" stop-opacity="0"/></linearGradient>
+  <pattern id="crowd" width="23" height="11" patternUnits="userSpaceOnUse">
+    <path fill="#2d4273" d="M0 0h23v11H0z"/>
+    <path stroke="#5c7dce" stroke-width="3" stroke-dasharray="4 4 1 3" d="M0 2h23M3 9h20"/>
+    <path stroke="#e3eaff" stroke-width="2" stroke-dasharray="2 7 1 10" d="M0 5h23"/>
+    <path stroke="#f3a991" stroke-width="2" d="M7 8h2"/>
+  </pattern>
+  <pattern id="lamps" width="9" height="9" patternUnits="userSpaceOnUse">
+    <rect width="9" height="9" fill="#88a6f7"/><circle cx="4.5" cy="4.5" r="3.7" fill="white"/>
+  </pattern>
+  <g id="tower">
+    <path d="M-7 160L-3 0H3L7 160" fill="#1a325e"/>
+    <path d="M-4 52L4 63L-4 74L4 85L-4 96L4 107" fill="none" stroke="#acc5f3"/>
+    <circle r="106" fill="url(#glow)"/>
+    <rect x="-36" y="-18" width="72" height="36" rx="3" fill="url(#lamps)" stroke="#e3f9ff" stroke-width="2"/>
+  </g>
+</defs>
+<rect width="600" height="290" fill="url(#sky)"/>
+<path d="M306 180v-30h10v10h12v-31h20v25h13v-13h7v-24h13v32h16v-16h9v-15h12v28h21v-25h6v-16h12v49h36v-28h18v13h26v-24h9v48h60v50H306" fill="#2d467f" opacity=".68"/>
+<path d="M490 52 278 247H590L548 70Z M314 98L248 232H485L340 90Z" fill="url(#beam)"/>
+<use href="#tower" transform="translate(320 90) scale(.59) rotate(-9)"/>
+<use href="#tower" transform="translate(522 59) rotate(13)"/>
+<path d="M0 165Q312 219 600 122V290H0" fill="url(#crowd)" stroke="#172b56" stroke-width="6"/>
+<g fill="none">
+  <path d="M0 165Q312 219 600 122" stroke="#90aeff" stroke-width="2"/>
+  <path d="M0 185Q312 241 600 161" stroke="#142755" stroke-width="12"/>
+  <path d="M0 185Q312 241 600 161" stroke="#61aaf9" stroke-width="3" stroke-dasharray="22 3"/>
+  <path d="M0 221Q312 253 600 211" stroke="#182e5f" stroke-width="9"/>
+</g>
+<path d="M0 220Q306 258 600 215V290H0" fill="url(#turf)"/>
+<path d="M0 226Q306 264 600 221" fill="none" stroke="#b1eddf" stroke-width="2"/>
+<path fill="#163f64" opacity=".28" d="M386 240L311 290H205L368 240ZM446 235L523 290H462L423 235ZM513 229L600 248V274L490 231Z"/>
+<path d="M338 237L478 235L549 280H175Z" fill="url(#glow)" opacity=".3"/>
+</svg>
