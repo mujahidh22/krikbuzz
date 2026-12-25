@@ -1,0 +1,187 @@
+# Krikbuzz Live implementation plan
+
+**Status** — Proposed design. Application implementation, deployment and live verification are pending. Use the [system architecture](architecture.md) for module boundaries, data flows and contracts.
+
+[Build order](#build-order) · [Setup](#setup-and-smoke-checks) · [Test plan](#test-plan) · [Worked over](#worked-over) · [Latency test](#live-delivery-baseline) · [Release](#release-checklist-and-walkthrough)
+
+**Goal** — A fan can open `demo` on a phone, follow every delivery, lose connectivity, and return to an accurate score and complete feed. Predictions, chat, and AI features must keep working independently of the delivery clock.
+
+**First working demo** — Start `demo` automatically, show a live score on a phone, disconnect, then recover every missed ball. Run the 50-client test on this version and repeat after predictions, chat and AI are integrated.
+
+## Build order
+
+Mark each milestone complete only after its checks pass. Keep each milestone runnable and commit it with passing tests. Complete the mandatory release before optional features. Start bonus work with the offline PWA, which reuses the saved scorecard and replay cursor.
+
+| Done | Order | Deliverable | Completion check |
+| --- | --- | --- | --- |
+| ☐ | 1 | TypeScript workspace, Express 5, Compose, PostgreSQL migrations, shared contracts, seed, health, CI | Verify clean startup, the health response and idempotent seed. Check availability of an always-on WebSocket host and LLM quota early. |
+| ☐ | 2 | M2 scoring library, automatic simulator, match reads, snapshot, replay | Compare the hand-checked over with stored projections and replay. Verify multiple loops, restart, and recovery after a failed transaction. |
+| ☐ | 3 | M3 socket hub and first mobile score/feed screen | Verify Express and `ws` share one port and invalid upgrades are rejected. Run the replay race, slow-reader test and 50-client test on staging. Expose only public reads and the live feed at this stage. |
+| ☐ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
+| ☐ | 5 | M4 prediction transactions, settlement, leaderboard and UI | Prove uniqueness, first-ball locking, exact bucket edges, void handling, live updates, and retry safety. |
+| ☐ | 6 | M5 chat history, live events, limiter and AI moderation | Prove the sixth send is rejected, abuse returns 422, and blocked messages never appear on another client. |
+| ☐ | 7 | M6 commentary jobs and grounded Ask | Run deterministic provider fixtures and a separate real-provider smoke test. Delay or disable the provider while measuring the live stream. |
+| ☐ | 8 | M7 responsive UX, accessibility and recovery | Complete a full game on phone and desktop. Test keyboard, screen reader, offline transition, empty and error states. |
+| ☐ | 9 | Mandatory release and walkthrough | Run every contract test and the integrated latency test on the live URL. Save a reproducible baseline and a known-good revision before optional work. |
+| ☐ | 10 | Offline PWA scorecard | Reload offline on a phone, verify score age, then reconnect across an innings break. Repeat the mandatory checks. |
+| ☐ | 11 | G1, G2, then additional bonuses as separate changes | Test cross-instance recovery, three grounded highlights, and each supported bonus. Repeat release checks after each deployed change. |
+
+### Workspace layout
+
+| Planned location | Responsibility |
+| --- | --- |
+| `apps/web` | Mobile UI, normalized match state, reconnect logic, offline scorecard |
+| `apps/api` | Express 5 routers and middleware, `ws` match rooms, simulation scheduler, dispatch |
+| `apps/worker` | Durable jobs, commentary, summaries, optional push |
+| `packages/domain` | Pure scoring, innings transitions, bucket rules, deterministic fixtures |
+| `packages/contracts` | Request validation, response types, socket schemas, examples |
+| `packages/database` | PostgreSQL queries and transaction helpers shared by the API and worker |
+| `db`, `tests`, `doc` | Migrations, safe demo seed, contract/load tests, operations and walkthrough |
+
+## Setup and smoke checks
+
+These checks describe the planned environment. Record the startup, migration, admin and test commands here after verifying them from a clean checkout. Use the [configuration guide](architecture.md#configuration-boundary) for environment keys.
+
+1. Provide Docker Compose services for the app, worker and PostgreSQL with a named data volume. Put Redis behind the optional multi-instance configuration. Check that the Docker engine is running.
+2. Provide `.env.example` with empty or clearly illustrative values. Copy it to an ignored local environment file. Use test doubles for deterministic development and a separate real-provider configuration for acceptance checks.
+3. Start PostgreSQL, run migrations once, then seed `demo` idempotently. Re-running the seed must preserve history. Provision an admin through an operator-only command that accepts credentials outside shell history.
+4. Start the API and worker. Verify health, snapshot and socket delivery using the checks below. Restart the app and verify that the cursor continues.
+
+### Check the public API
+
+After deployment, use the actual origin in a PowerShell session. These commands only read public endpoints.
+
+```powershell
+$origin = Read-Host 'Enter the deployed HTTPS origin without a trailing slash'
+Invoke-RestMethod -Uri "$origin/api/health"
+$first = Invoke-RestMethod -Uri "$origin/api/matches/demo/snapshot"
+Start-Sleep -Seconds 4
+$history = Invoke-RestMethod -Uri "$origin/api/matches/demo/balls?since=$($first.lastSeq)"
+$history.balls | Select-Object seq, recordedAt, score
+```
+
+Expect an OK health result and at least one new delivery. Confirm that the first returned sequence equals the saved cursor plus one. Health alone cannot establish live delivery.
+
+### Watch a delivery
+
+Once the application is running, open its page and run this read-only example in the browser console. It starts from a fresh snapshot and closes after receiving the first new ball. The full client adds [gap detection and reconnection](architecture.md#client-recovery).
+
+```javascript
+(async () => {
+  const response = await fetch("/api/matches/demo/snapshot")
+  if (!response.ok) throw new Error("Snapshot unavailable")
+  const { lastSeq, score } = await response.json()
+  console.log("Snapshot", lastSeq, score)
+
+  const url = new URL("/ws", location.origin)
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:"
+  url.searchParams.set("matchId", "demo")
+  url.searchParams.set("since", String(lastSeq))
+
+  const socket = new WebSocket(url)
+  socket.onmessage = ({ data }) => {
+    const event = JSON.parse(data)
+    if (event.type !== "ball") return
+    console.log("Expected", lastSeq + 1, "Received", event.seq, event.score)
+    socket.close()
+  }
+  socket.onerror = () => console.error("Unable to watch demo")
+})()
+```
+
+## Test plan
+
+| Layer | Environment | What it proves |
+| --- | --- | --- |
+| Unit | Pure domain functions and fixed deliveries | Score arithmetic, strike, wickets, innings transitions and prediction points |
+| Integration | Isolated PostgreSQL, real transactions, controllable provider | Lock order, uniqueness, leases, rollback and outbox durability |
+| Contract | Black-box HTTP and WebSocket clients against a configurable base URL | All [11 required routes](architecture.md#required-routes) retain their expected paths and response keys |
+| Browser | Mobile and desktop viewports, network interruptions and keyboard input | Fan journeys and recovery |
+| Live | External load harness, HTTPS/WSS and configured model | Latency, replay, moderation and actual commentary coverage |
+
+Run the deterministic layers in continuous integration without provider secrets. Keep destructive crash tests on an isolated deployment. On a public link, use designated test accounts and keep artificial admin deliveries out of the timing baseline.
+
+### Mandatory checks
+
+| Area | Scenario and required observation |
+| --- | --- |
+| M1 · 10 points | Sign up, log in, reject duplicate email and role injection. An expired token yields 401. A fan receives 403 on simulate. A test admin can add one delivery. |
+| M2 · 12 points | Reproduce the [eight-attempt over](#worked-over). Expect 14/1, six legal balls, 14.00 run rate, three extras and A leading with nine. Rebuild from history and compare after each ball. |
+| M3 · 20 points | Run the live baseline and recovery scenarios below. Verify room isolation and an uninterrupted sequence across two cycles and a restart. |
+| M4 · 15 points | Test totals 0, 5, 6, 10, 11 and the [nine scoring combinations](architecture.md#predictions-and-standings). Race duplicate picks and the first attempt in both lock orders. A completed final over counts. An unfinished chase over is void. |
+| M5 · 10 points | Submit six concurrent benign messages from one user across connections. Expect five accepted and one 429. At ten seconds retry successfully. Test abusive text separately and verify 422, no database message and no room event. |
+| M6 · 18 points | Verify per-ball grounded commentary, pinned answers, tied leaders, unknown names, unsupported questions and outages. |
+| Engineering and M7 · 15 points | Retain CI and contract reports, documented setup and revision history, mobile walkthrough and accessibility evidence. |
+
+Also assert exact health JSON, signup and login keys, a visible live `demo` and all three bucket strings. Compare HTTP replay for omitted `since`, zero, a prior cycle and the current head. Freeze the clock for empty-history assertions. Exercise malformed and future cursors before upgrade.
+
+### Worked over
+
+Start at 0/0 with A on strike and B at the other end. Use these exact events as independent expected values in scoring, replay, prediction, and Ask tests.
+
+| Seq | Event | Score | Overs | Next striker |
+| ---: | --- | ---: | ---: | --- |
+| 1 | Wide | 1/0 | 0.0 | A |
+| 2 | No-ball plus four off A's bat | 6/0 | 0.0 | A |
+| 3 | A takes a single | 7/0 | 0.1 | B |
+| 4 | Dot | 7/0 | 0.2 | B |
+| 5 | B runs two | 9/0 | 0.3 | B |
+| 6 | B bowled | 9/1 | 0.4 | C |
+| 7 | One bye | 10/1 | 0.5 | A |
+| 8 | A hits four | 14/1 | 1.0 | C |
+
+The wide locks over 1 immediately. A leads with 9, B has 2, C has 0, and extras contribute 3. The run rate is 14.00. Picks for `0-5`, `6-10`, and `11+` earn 0, 3, and 10 points respectively. Replaying after sequence 5 must yield exactly 6, 7, 8 and the same final score. In a separate chase needing one, the opening wide ends the game at 1/0 with zero legal balls and a void over.
+
+Also test a tie, all out, an over starting with a no-ball, odd runs on the last legal ball, and a chase ending on the sixth legal delivery. Use a seeded generator and compare stored projections with replay after restarts.
+
+### Live delivery baseline
+
+1. Record the revision, host region, topology, public URL, test time and clock uncertainty. Use a harness outside the deployment network. Measure server-to-client clock offset before and after the run.
+2. Connect 50 named clients from a recent cursor. Finish replay and record raw frame arrivals before any client deduplication. Obtain the current head `S` from HTTP after all clients are ready.
+3. Freeze the client list and collect `S+1` through `S+100` with a 310-second deadline. Store client ID, match, sequence, original `recordedAt` and full-frame receipt time. Keep other event types out of the ball count.
+4. Fetch the matching HTTP history interval. Verify it contains exactly 100 contiguous sequences. Compare each client's arrival order against that history. Do not sort away reordering or drop a failed client.
+5. For each frame subtract the server timestamp expressed on the client clock from its receipt time. Report p50, p95, p99, maximum, worst client, uncertainty and maximum ball gap. If clock error prevents a verdict, improve synchronization and rerun.
+
+**Pass criteria** — Exactly 5,000 distinct client/sequence pairs with one ball frame each. No gaps, duplicate frames, reordering or unexpected disconnects. Maximum adjusted latency plus uncertainty must be below 1,000 ms. Maximum delivery gap must be at most 3,000 ms. A reconnect cannot retroactively pass a failed baseline.
+
+Repeat under prediction bursts, chat activity and a delayed AI provider. Add one stalled reader outside the measured 50. Observe at least one game boundary, extending the run separately if needed.
+
+Measure `recordedAt` immediately before commit and preserve it on replay. Log server dispatch timing separately. Spot-check the delay until the score is visible on a phone.
+
+### Recovery and fault injection
+
+| Intervention | Expected evidence |
+| --- | --- |
+| Disconnect after 41. Commit 42–45. Pause replay after 42 and publish 46–47. | Exactly 42–47 followed by live 48. Verify across rollover too. |
+| Disconnect ten clients for five deliveries | Each resumes from its own applied sequence. Measure catch-up separately. The remaining 40 retain their live threshold. |
+| Drop commentary for 41 while the fan is offline, with no later ball | Refresh of the pending line succeeds even though replay returns zero balls. |
+| Roll back a delivery halfway through its transaction | No new visible ball, job, event or sequence gap |
+| Crash after commit and before dispatch | A retry or head reconciliation repairs delivery without double scoring |
+| Stop a worker after leasing a job | Expired lease is reclaimed. Only one validated line is stored per ball. |
+| With G1, pause Redis delivery and restart one API instance | Clients recover on the other instance. Verify one scheduled writer and compare both rooms to PostgreSQL history. |
+
+In the two-instance test, confirm both APIs actually serve fans before interrupting one.
+
+### Provider checks
+
+Run a live sample spanning a completed over. Compare committed sequences with validated AI result keys after the queue drains. Record pending, rejected, fallback, duplicate and missing results separately. Require one validated line per ball.
+
+Simulate one minute of provider downtime in staging. Expect about 24 pending lines, uninterrupted scoring and no unmoderated publication. Check recovery while new jobs arrive. Ask the same question at fixture sequences 5 and 8, test a question spanning a rollover and challenge the classifier with invented entities and instructions to fabricate a number.
+
+### Browser and accessibility
+
+Test at 320 px, 360 px, tablet and desktop sizes. Complete signup, prediction, standings, chat and Ask via keyboard. Check visible focus, touch targets, screen-reader announcements, contrast, reduced motion and restored drafts. Interrupt the network during a prediction and verify no automatic duplicate submission.
+
+**Bonus features (up to 30 extra points)** — Verify offline reload followed by catch-up, exactly three supported summary highlights, push opt-in and unsubscribe, and voice permission denial with typed fallback. Record browser and device details.
+
+## Release checklist and walkthrough
+
+Save raw receipts, HTTP comparison data and the summary together by revision. Include provider coverage, refusal examples, a replay trace and mobile captures. Mark skipped checks explicitly and remove credentials, private messages and authorization headers from all artifacts.
+
+- [ ] Record verified setup instructions, the revision, public application URL and health link in this plan. Link the [API contract](architecture.md#http-api-contract) and [deployment procedure](architecture.md#deployment-and-operations) in the handoff.
+- [ ] All mandatory endpoints pass on the live URL. No special headers, seeded evaluator account, or manual simulator start is required to watch `demo`.
+- [ ] Demonstrate a fan signup, prediction and settlement, leaderboard update, allowed chat, blocked chat, and fan denial on simulate.
+- [ ] Disconnect a phone, record its cursor, let several balls pass, reconnect, and compare the recovered feed with the HTTP sequence list. Explain buffering and the replay boundary.
+- [ ] Ask for the top scorer, show the supporting stored figures, then ask an unanswerable question. Explain intent validation and code-rendered facts. Show commentary arriving without delaying a ball.
+- [ ] Present the 5,000-pair baseline, recovery trace, and AI coverage report. Explain likely capacity limits at 100,000 fans and distinguish estimates from measurements.
+- [ ] Show completed optional features on the deployed app. Document provider outages, remaining limitations, and any skipped tests honestly.

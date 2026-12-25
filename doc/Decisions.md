@@ -1,0 +1,15 @@
+# Engineering decisions
+
+Record the date, choice, rationale, cost and affected work. Add a superseding entry when a decision changes.
+
+## 2026-12-25 · D001 · Runtime and storage
+
+The user selected Express 5 and PostgreSQL. Keep the existing TypeScript, React/Vite and `ws` design. The relational store supports atomic match updates, unique picks and ordered replay. Express needs explicit validation and a separate WebSocket upgrade handler. [Architecture](architecture.md)
+
+## 2026-12-25 · D002 · Session continuity
+
+Keep the living records together in `doc/`. A short root `AGENTS.md` points agents to the latest handover when opening the repository. The first feature and bug records use the requested filenames and link to later individual records by stable ID. This keeps a single current summary while preserving a history for each change.
+
+## 2026-12-25 · D003 · Dependency approval and rollback
+
+The user approved the [planned stack](Constraints.md) as a group. Ask before adding any other direct dependency. Use built-in Node test, HTTP and filesystem APIs where possible. Start local Git history with a documentation-only commit so the initial code change has an identifiable rollback point. Keep the repository local.
