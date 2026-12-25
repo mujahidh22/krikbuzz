@@ -7,7 +7,7 @@ import { initialize } from "../packages/database/index.js"
 import { isolatedDatabase } from "./fixture.js"
 
 test("health has exactly the evaluator response", async t => {
-  const server = createServer(createApp()).listen(0, "127.0.0.1")
+  const server = createServer(createApp(await isolatedDatabase(t))).listen(0, "127.0.0.1")
   t.after(() => { server.close() })
   await once(server, "listening")
   const address = server.address()

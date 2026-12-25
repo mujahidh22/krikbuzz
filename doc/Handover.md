@@ -7,7 +7,7 @@ Read this first. Replace stale state after each verified change. Keep historical
 - **Done** — [Architecture](architecture.md) and [build plan](plan.md) agreed. Use TypeScript, Express 5, PostgreSQL and `ws`.
 - **Done** — [F001](Feature.md) passed both local container checks. Local Git baseline is `0724e75`.
 - **Environment** — Docker Desktop is running. Node and npm are absent from PATH. Use Docker for a portable build. A separate PostgreSQL 18 service exists on Windows. Leave it untouched.
-- **Next** — Add the cricket engine and persistent replay in [build order](plan.md#build-order).
+- **Done** — [F002](features/F002-live-match.md) added scoring, scheduling and replay. Seven local tests pass. Next connect `ws` and a React score screen.
 - **Avoid** — Never overwrite existing demo history, claim a test that did not run or copy secrets into the records.
 
 ## Session routine

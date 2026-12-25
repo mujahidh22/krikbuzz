@@ -6,3 +6,5 @@
 2. Revert only that change or restore its specific files from the recorded known-good revision. Keep the session records up to date.
 3. Stop incompatible writers before any schema recovery. Do not delete a database volume or reset delivery history. Prefer a compatible corrective migration.
 4. Recheck startup, health and demo sequence continuity where available. Record what was restored, tests and remaining risks in the handover.
+
+**F002 baseline** — `70eec0e` runs the health service. Stop the new writer, revert its application changes and rebuild. Retain the additive history tables and cursor. Check health, rerun setup and compare the match head before re-enabling a writer.

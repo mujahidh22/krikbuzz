@@ -15,7 +15,7 @@ Mark each milestone complete only after its checks pass. Keep each milestone run
 | Done | Order | Deliverable | Completion check |
 | --- | --- | --- | --- |
 | ☑ | 1 | TypeScript workspace, Express 5, Compose, PostgreSQL migrations, shared contracts, seed, health, CI definition | Clean local startup, health and idempotent seed verified in [F001](Feature.md). Hosted CI and provider quota remain open. |
-| ☐ | 2 | M2 scoring library, automatic simulator, match reads, snapshot, replay | Compare the hand-checked over with stored projections and replay. Verify multiple loops, restart, and recovery after a failed transaction. |
+| ☑ | 2 | M2 scoring library, automatic simulator, match reads, snapshot, replay | Compare the hand-checked over with stored projections and replay. Verify multiple loops, restart, and recovery after a failed transaction. |
 | ☐ | 3 | M3 socket hub and first mobile score/feed screen | Verify Express and `ws` share one port and invalid upgrades are rejected. Run the replay race, slow-reader test and 50-client test on staging. Expose only public reads and the live feed at this stage. |
 | ☐ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
 | ☐ | 5 | M4 prediction transactions, settlement, leaderboard and UI | Prove uniqueness, first-ball locking, exact bucket edges, void handling, live updates, and retry safety. |

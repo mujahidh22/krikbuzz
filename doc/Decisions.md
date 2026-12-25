@@ -17,3 +17,7 @@ The user approved the [planned stack](Constraints.md) as a group. Ask before add
 ## 2026-12-25 · D004 · F001 build and persistence
 
 Use Node 24 in Docker, a single npm lockfile and TypeScript compilation for the workspace. This avoids a global Node install. Isolate PostgreSQL 18 on the Compose network so existing Windows databases stay untouched. Use the approved pg driver, parameterized queries and versioned SQL files to keep transaction boundaries visible. Node's test runner and fetch exercise the real server without a testing library.
+
+## 2026-12-25 · D005 · F002 deterministic scoring and history
+
+Separate a pure delivery reducer from outcome selection. Tests supply exact deliveries. Keep a compact JSONB score projection on the match alongside the immutable ball log. Store the resulting transition on each closing ball to replay across innings without consulting today's state. Use the ordered ball log itself as the durable dispatch source for the initial ball-only feed. Separate outbox and worker tasks become necessary when additional event types arrive. This avoids duplicate writes during the first slice.

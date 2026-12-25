@@ -16,3 +16,5 @@ Start from the documentation-only workspace. Deliver an Express 5 health endpoin
 ## Follow-up features
 
 Create a new `doc/features/FNNN-short-title.md` for each later feature. Link it here and in the handover while active. Include scope, attempted approaches, outcomes, verification and outstanding work.
+
+- [F002 · Live demo and replay](features/F002-live-match.md)
