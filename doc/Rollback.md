@@ -1,6 +1,6 @@
 # Rollback
 
-**Initial baseline** — The workspace originally contained `doc/plan.md` and `doc/architecture.md` with no Git history. Capture a documentation baseline before application edits.
+**F001 baseline** — Local commit `0724e75` is the documentation-only snapshot before application edits. Stop the project with `docker compose down` and retain volumes. Revert the F001 code commit if necessary. The baseline contains no runnable service.
 
 1. Check the working tree and identify the affected work item. Preserve unrelated changes and database backups.
 2. Revert only that change or restore its specific files from the recorded known-good revision. Keep the session records up to date.

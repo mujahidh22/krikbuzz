@@ -1,0 +1,16 @@
+name: Verify Krikbuzz
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait
+      - run: docker compose exec -T app npm test
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down

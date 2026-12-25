@@ -1,6 +1,6 @@
 # Krikbuzz Live implementation plan
 
-**Status** — Proposed design. Application implementation, deployment and live verification are pending. Use the [system architecture](architecture.md) for module boundaries, data flows and contracts.
+**Status** — Implementation underway. See the [current handover](Handover.md). Use the [system architecture](architecture.md) for module boundaries, data flows and contracts.
 
 [Build order](#build-order) · [Setup](#setup-and-smoke-checks) · [Test plan](#test-plan) · [Worked over](#worked-over) · [Latency test](#live-delivery-baseline) · [Release](#release-checklist-and-walkthrough)
 
@@ -14,7 +14,7 @@ Mark each milestone complete only after its checks pass. Keep each milestone run
 
 | Done | Order | Deliverable | Completion check |
 | --- | --- | --- | --- |
-| ☐ | 1 | TypeScript workspace, Express 5, Compose, PostgreSQL migrations, shared contracts, seed, health, CI | Verify clean startup, the health response and idempotent seed. Check availability of an always-on WebSocket host and LLM quota early. |
+| ☑ | 1 | TypeScript workspace, Express 5, Compose, PostgreSQL migrations, shared contracts, seed, health, CI definition | Clean local startup, health and idempotent seed verified in [F001](Feature.md). Hosted CI and provider quota remain open. |
 | ☐ | 2 | M2 scoring library, automatic simulator, match reads, snapshot, replay | Compare the hand-checked over with stored projections and replay. Verify multiple loops, restart, and recovery after a failed transaction. |
 | ☐ | 3 | M3 socket hub and first mobile score/feed screen | Verify Express and `ws` share one port and invalid upgrades are rejected. Run the replay race, slow-reader test and 50-client test on staging. Expose only public reads and the live feed at this stage. |
 | ☐ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
@@ -40,7 +40,16 @@ Mark each milestone complete only after its checks pass. Keep each milestone run
 
 ## Setup and smoke checks
 
-These checks describe the planned environment. Record the startup, migration, admin and test commands here after verifying them from a clean checkout. Use the [configuration guide](architecture.md#configuration-boundary) for environment keys.
+Run from the project root with Docker Desktop running. Local Compose defaults require no environment file. See the [configuration guide](architecture.md#configuration-boundary) before deployment.
+
+```powershell
+docker compose up --build --wait
+docker compose exec -T app npm test
+docker compose exec -T app npm run db:setup
+Invoke-RestMethod -Uri http://127.0.0.1:3100/api/health
+```
+
+Startup applies migrations and seeds the demo. The setup command is an optional repeatability check. Stop with `docker compose down` to retain data. The following deployment tasks also cover future services.
 
 1. Provide Docker Compose services for the app, worker and PostgreSQL with a named data volume. Put Redis behind the optional multi-instance configuration. Check that the Docker engine is running.
 2. Provide `.env.example` with empty or clearly illustrative values. Copy it to an ignored local environment file. Use test doubles for deterministic development and a separate real-provider configuration for acceptance checks.
