@@ -1,6 +1,6 @@
 # Krikbuzz Live implementation plan
 
-**Status** — Implementation underway. See the [current handover](Handover.md). Use the [system architecture](architecture.md) for module boundaries, data flows and contracts.
+**Status** — Core flows run locally. Model testing, hands-on accessibility checks and release remain open. See the [current handover](Handover.md). Use the [system architecture](architecture.md) for module boundaries, data flows and contracts.
 
 [Build order](#build-order) · [Setup](#setup-and-smoke-checks) · [Test plan](#test-plan) · [Worked over](#worked-over) · [Latency test](#live-delivery-baseline) · [Release](#release-checklist-and-walkthrough)
 
@@ -21,8 +21,8 @@ Mark each milestone complete only after its checks pass. [Feature records](Featu
 | ☑ | 5 | M4 prediction transactions, settlement, leaderboard and UI | Prove uniqueness, first-ball locking, exact bucket edges, void handling, live updates, and retry safety. |
 | ☐ | 6 | M5 chat history, live events, limiter and AI moderation | [F007](features/F007-chat.md) passed local fixture checks. Real-provider testing remains open. |
 | ☐ | 7 | M6 commentary jobs and grounded Ask | [F008](features/F008-match-assistant.md) passed deterministic tests. Actual provider smoke and quality checks remain open. |
-| ☐ | 8 | M7 responsive UX, accessibility and recovery | Complete a full game on phone and desktop. Test keyboard, screen reader, offline transition, empty and error states. |
-| ☐ | 9 | Mandatory release and walkthrough | Run every contract test and the integrated latency test on the live URL. Save a reproducible baseline and a known-good revision before optional work. |
+| ☐ | 8 | M7 responsive UX, accessibility and recovery | [F009](features/F009-match-ux.md) covers browser widths, keyboard, accessibility tree and offline recovery. Hands-on device and screen-reader verification remain open. |
+| ☐ | 9 | Mandatory release and walkthrough | [Local integrated benchmark](features/F009-match-ux.md) passed. Public testing is deferred at the user’s request. |
 | ☐ | 10 | Offline PWA scorecard | Reload offline on a phone, verify score age, then reconnect across an innings break. Repeat the mandatory checks. |
 | ☐ | 11 | G1, G2, then additional bonuses as separate changes | Test cross-instance recovery, three grounded highlights, and each supported bonus. Repeat release checks after each deployed change. |
 
@@ -104,7 +104,7 @@ Register a fan in the UI. For local operator access, run `npm run role -- fan@ex
 
 ### Model configuration
 
-Set `LLM_BASE_URL` (including the provider's version path), `LLM_MODEL` and `LLM_API_KEY` in `backend/.env`. The adapter adds `/chat/completions`. Use HTTPS for remote endpoints. Loopback servers can omit the key. Restart the backend after changes. Chat stays read-only until a moderation provider is configured. Never put credentials in the frontend or commit them. Without model settings, Ask uses a small set of supported question forms and the feed shows local descriptions. Each new ball creates a job. Enabling a provider also runs the pending queue, so check quotas and cost first. There is no automatic backfill for balls predating migration 006.
+Set `LLM_BASE_URL` (including the provider's version path), `LLM_MODEL` and `LLM_API_KEY` in `backend/.env`. The adapter adds `/chat/completions`. Use HTTPS for remote endpoints. Loopback servers can omit the key. Use named entries on separate lines. A bare secret can appear in a configuration parse error. Restart the native backend or run `docker compose up -d --force-recreate app` after changes. Chat stays read-only until a moderation provider is configured. Never put credentials in the frontend or commit them. Without model settings, Ask uses a small set of supported question forms and the feed shows local descriptions. Each new ball creates a job. Enabling a provider also runs the pending queue, so check quotas and cost first. There is no automatic backfill for balls predating migration 006.
 
 ### Check the public API
 
@@ -195,7 +195,9 @@ Also test a tie, all out, an over starting with a no-ball, odd runs on the last 
 
 ### Live delivery baseline
 
-For a local run, leave the app running and execute `docker compose exec -T app npm run test:live`. It measures 50 clients over 100 automatic deliveries using the server container clock. This takes about four minutes. Avoid restarting the service during a baseline. The public release test below also requires external timing and separate recovery evidence.
+Run `npm run test:integrated` from the backend with the development database available. The benchmark starts its own loopback API, creates an isolated schema, injects a delayed provider fixture, sends predictions and chat, and measures 50 clients with one additional stalled socket. It stops the simulator and waits for the remaining commentary jobs. No real provider key is required.
+
+For a local run against the bundled app, leave the app running and execute `docker compose exec -T app npm run test:live`. It measures 50 clients over 100 automatic deliveries using the server container clock. This takes about four minutes. Avoid restarting the service during a baseline. The public release test below also requires external timing and separate recovery evidence.
 
 1. Record the revision, host region, topology, public URL, test time and clock uncertainty. Use a harness outside the deployment network. Measure server-to-client clock offset before and after the run.
 2. Connect 50 named clients from a recent cursor. Finish replay and record raw frame arrivals before any client deduplication. Obtain the current head `S` from HTTP after all clients are ready.

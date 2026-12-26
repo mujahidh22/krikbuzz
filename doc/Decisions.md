@@ -73,3 +73,7 @@ Use built-in fetch for an OpenAI-compatible endpoint. Supply secrets only in the
 ## 2026-12-26 · D018 · Grounded match assistant
 
 Use the pinned cycle and upper sequence for questions. Cross-check model labels against supported question forms and substitute facts in code. With no configured model, these same forms work locally. The model can only choose a line from templates specific to that delivery. Wording is intentionally constrained. Never send other deliveries or match context for commentary.
+
+## 2026-12-26 · D019 · Scorecard and recovery
+
+Keep the current game and previous finish for the detailed scorecard. Allow pausing the visible feed independently of score delivery. Keep the last score visible while offline and prevent new submissions. Recovery uses the in-memory cursor until a reload. Browser emulation does not establish physical-device or screen-reader compatibility.

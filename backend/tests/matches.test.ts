@@ -49,3 +49,11 @@ test("HTTP replay returns every delivery across batches and loops", async t => {
   }
   assert.equal((await get("/unknown/balls")).status,404)
 })
+
+test("a scorecard keeps the full current game after an unusually long over",async t=>{
+  const db = await isolatedDatabase(t)
+  for (let n=0;n<81;n++) await tick(db,()=>"wide","demo")
+  const result = await snapshot(db,"demo")
+  assert.equal(result?.balls.length,81)
+  assert.equal(result?.score.runs,81)
+})

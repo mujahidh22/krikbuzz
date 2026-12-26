@@ -1,11 +1,11 @@
 # Execution flow
 
-**Latest change** — [F004](features/F004-project-split.md) separated the two npm projects. Each folder owns its source, tests and installed dependencies. The runtime boundary is HTTP and WebSocket.
+**Latest change** — [F009](features/F009-match-ux.md) verified the account, scorecard, prediction, chat, Ask and recovery paths. The two npm projects still communicate over HTTP and WebSocket.
 
 ## Build and development paths
 
 - Combined mode builds `frontend/` with Vite, compiles `backend/` with TypeScript and copies only the frontend's built assets to `/backend/dist/web` in the final image. Express serves that folder on port 3100.
-- Separate mode runs `npm run dev` in both projects. The selected local Node version (24 or newer) or the Node 24 container watches `backend/src/main.ts`. Vite reads `frontend/vite.config.ts` and forwards `/api` and `/ws` to the backend. The browser keeps using the Vite origin. Compose uses the service hostname `app` while local Node uses loopback.
+- Separate mode runs `npm run dev` in both projects. The selected local Node version (24.7 or newer) or the Node 24 container watches `backend/src/main.ts`. Vite reads `frontend/vite.config.ts` and forwards `/api` and `/ws` to the backend. The browser keeps using the Vite origin. Compose uses the service hostname `app` while local Node uses loopback.
 - The local Node backend loads `backend/.env` before opening the pool. Vite reads `frontend/.env` for the dev port and proxy target. Docker excludes these files from image layers and supplies runtime settings through Compose.
 
 ## Startup and health
@@ -21,7 +21,7 @@
 1. `backend/src/main.ts` starts `startScheduler()` in `backend/src/scheduler.ts`. Each poll awaits `tick()` in `backend/src/database/matches.ts`. A non-due match produces no event.
 2. `tick()` locks the due row, reads state, calls `simulate()` and `deliver()` in `backend/src/domain/cricket.ts` and adds one sequence number. `deliver()` returns the closing event separately from the next state.
 3. Insert into `balls` and update `matches` in one transaction. A failed update rolls back both. Only after commit may the scheduler report a sequence.
-4. Express routes in `backend/src/app.ts` call `matches()`, `snapshot()` or `head()` and `range()`. Replay captures the head once and streams ascending batches of 256. The snapshot includes both team lineups and the latest 80 deliveries through its own captured head.
+4. Express routes in `backend/src/app.ts` call `matches()`, `snapshot()` or `head()` and `range()`. Replay captures the head once and streams ascending batches of 256. The snapshot includes both team lineups and at least the latest 80 deliveries when available. It retains the full current game and previous finish through its captured head.
 
 ## Live handoff and rendering
 
@@ -46,3 +46,7 @@
 ## Grounded match assistant
 
 `tick` inserts a commentary job beside each new ball. `commentary.ts` claims work through `database/commentary.ts`, releases the database connection, obtains and validates a template, then checks lease ownership before storing a single line and outbox event. `range` joins lines on replay. `useMatch` merges by ball sequence and refreshes after subscribe. `Ask.tsx` calls `ask.ts`, which reads `database/facts.ts` before classification and formats its answer from that captured game.
+
+## Scorecard and recovery
+
+`main.tsx` shares one `useMatch` connection across Feed, Card, Predict, Chat and Ask. `Scorecard.tsx` groups the current game by innings and calculates bat and bowling figures. `feed.ts` retains earlier attempts through rollover. On an offline event `useMatch` invalidates the active attempt and socket. Going online invokes `synchronize` before resubscription. Chat reads the API retry interval and retains unsent text across tabs.

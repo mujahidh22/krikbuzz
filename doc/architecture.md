@@ -1,12 +1,12 @@
 # Krikbuzz Live system architecture
 
-Krikbuzz Live is a proposed mobile cricket match centre. Fans watch `demo`, predict the next over, follow chat and ask questions about the score. This guide covers the system design. The [implementation plan](plan.md) tracks milestones, tests and release evidence.
+Krikbuzz Live is a mobile cricket match centre. Fans watch `demo`, predict the next over, follow chat and ask questions about the score. This guide covers the system design. The [implementation plan](plan.md) tracks milestones, tests and release evidence.
 
 [System map](#system-map) · [Delivery flow](#from-one-delivery-to-every-phone) · [Database](#postgresql-data-model) · [HTTP API](#http-api-contract) · [WebSocket](#websocket-delivery-and-replay) · [AI and chat](#ai-and-chat) · [Mobile UI](#mobile-match-centre) · [Deployment](#deployment-and-operations)
 
 ## System map
 
-The React/Vite frontend connects to the Node.js backend through HTTP and WebSocket. **Express 5** serves the API, **`ws`** manages rooms and **PostgreSQL** stores match history. The worker and model integrations shown below are planned. See [execution flow](Flow.md) for what runs today.
+The React/Vite frontend connects to the Node.js backend through HTTP and WebSocket. **Express 5** serves the API, **`ws`** manages rooms and **PostgreSQL** stores match history. The single API process also runs the commentary worker and outbox dispatcher. Configure an OpenAI-compatible endpoint for live model calls. The Redis extension and bonuses remain planned. See [execution flow](Flow.md) for what runs today.
 
 The server simulates a delivery every **2.5 seconds** with no gap over three seconds. Each committed ball must reach **every connected fan in under one second**.
 
@@ -86,7 +86,7 @@ sequenceDiagram
     H-->>F: Patch commentary on ball 147
 ```
 
-A durable outbox row describes an event ready to publish after commit. A job describes work still to do. The dispatcher prioritizes balls and serializes each event once per room. Worker delays affect commentary independently of score delivery.
+For balls, the committed delivery log is the durable publication source. The scheduler and manual endpoint publish directly after commit. Head reconciliation repairs a missed notification. For chat, standings and commentary, a durable outbox row describes an event ready to publish after commit. A job describes work still to do. The dispatcher prioritizes balls and serializes each event once per room. Worker delays affect commentary independently of score delivery.
 
 ### How a game loops
 
@@ -106,6 +106,8 @@ Seed two fictional teams. Count deliveries from sequence 1. Credit bat runs only
 On restart, check the stored schedule against the database clock. Produce one overdue ball and resume the cadence. Record any outage instead of generating fictional history.
 
 ## PostgreSQL data model
+
+The diagram below describes the logical entities. Migrations 001–006 store game and innings state in the match JSON projection. The immutable ball payload records over completions, current players and transitions. There are no separate game, innings or over tables in the local build. A single `commentary_jobs` row holds both the lease and the validated line. The `outbox` table retains pending room events until dispatch.
 
 PostgreSQL retains the complete ordered delivery history. The current score is a projection, a stored value that can be rebuilt from those deliveries. Use UTC timestamps, integer run counts and integer legal-ball counts. Keep cricket notation such as `2.4` out of numeric storage.
 
@@ -201,7 +203,7 @@ Sum settled points per user within the game. Break ties by correct picks descend
 
 Mount Express routers under `/api`. Use middleware to parse JSON, enforce request size limits, validate inputs against backend contracts and check roles on protected routes. Register the error handler after the routers to return the [standard error response](#errors-and-retries).
 
-The routes below describe the planned public interface. Examples use fictional data. Use JSON bodies with `Content-Type: application/json`. Send credentials only in the `Authorization: Bearer <token>` header. Times are UTC. A match path parameter such as `:id` accepts `demo`.
+The routes below describe the public interface. Examples use fictional data. Use JSON bodies with `Content-Type: application/json`. Send credentials only in the `Authorization: Bearer <token>` header. Times are UTC. A match path parameter such as `:id` accepts `demo`.
 
 ### Required routes
 
@@ -383,8 +385,8 @@ A commentary event arriving before ball 147 is held by its key. An older snapsho
 
 ### Client recovery
 
-- If an incoming sequence equals `lastSeq + 1`, apply its absolute score and the transition together. Save the visible scorecard and the new cursor atomically. Ignore a sequence at or below the cursor.
-- If a sequence skips ahead, buffer it and run one HTTP repair from the last contiguous cursor. Merge in order while the socket remains open. Discard a partial HTTP response and retry from the last applied ball.
+- If an incoming sequence equals `lastSeq + 1`, apply its absolute score and the transition together. Update the visible scorecard and cursor in memory together. A full reload starts from a fresh snapshot. Ignore a sequence at or below the cursor.
+- If a sequence skips ahead, close the socket and run HTTP repair from the last contiguous cursor before resubscribing. Discard a partial HTTP response and retry from the last applied ball.
 - On disconnect, reconnect with capped exponential backoff and jitter. Ignore callbacks from previous connection attempts. Fetch a fresh snapshot if the server rejects local state.
 - After subscribing, refresh recent chat, current standings, signed-in picks and unresolved commentary. A new line on ball 41 will be missing from a replay that starts after 41.
 
@@ -419,7 +421,7 @@ flowchart TD
     Facts -->|Yes| Answer["Render answer from typed query result"]
 ```
 
-The classifier returns structured intent and entity references. Validate both before selecting a parameterized query from an allowlist. Reject free-form SQL and unsupported intents. Preserve the captured game and `asOfSeq` if another ball arrives or the demo loops while the model responds.
+The classifier returns a single allowed intent. Application code validates the question form and resolves known names against the unique demo roster. The local parser also supports these question forms when no model is configured. The server loads a fixed, parameterized query before classification. It accepts no generated SQL or free-form facts. Preserve the captured game and `asOfSeq` if another ball arrives or the demo loops while the model responds.
 
 | Fan asks | Data used | Edge case |
 | --- | --- | --- |
@@ -561,7 +563,7 @@ Native Node scripts load the backend file when present. Vite reads proxy setting
 
 Compose reads optional per-service env files at runtime. Explicit service settings take precedence for container networking. To change published ports supply `PORT` or `DEV_PORT` in the shell launching Compose. Set `POSTGRES_PASSWORD` there before initializing a new volume, using a URL-safe value. Changing it later does not rotate a stored database password.
 
-Future model, Redis and push credentials belong on the server. Reserve `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `REDIS_URL`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` for those milestones. Only the push public key is shared with the browser.
+Set `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` only in the backend environment. See [model configuration](plan.md#model-configuration) for behavior and costs. Reserve `REDIS_URL`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` for later milestones. Only the push public key is shared with the browser.
 
 Use deployment secrets for private values. Exclude session tokens, connection strings, provider keys and chat bodies from logs. Budget for [34,560 commentary jobs per day](#worker-recovery) plus retries and interactive requests at the proposed pace.
 

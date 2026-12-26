@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client"
 import { useEffect, useState } from "react"
+import { Scorecard } from "./Scorecard"
 import { Ask } from "./Ask"
 import { Chat } from "./Chat"
 import { Predictions } from "./Predictions"
@@ -69,10 +70,16 @@ function Scoreboard({m}: {m: Snapshot}) {
 function Feed({m}: {m: Snapshot}) {
   const [filter, setFilter] = useState("All balls")
   const [limit, setLimit] = useState(10)
-  const list = m.balls.filter(b => b.cycle === m.cycle &&
+  const [through,setThrough] = useState<number>()
+  const paused = through!==undefined && through>=m.balls[0]?.seq && m.balls.some(b=>b.seq===through && b.cycle===m.cycle)
+  const list = m.balls.filter(b => b.cycle === m.cycle && (!paused || b.seq<=through) &&
     (filter === "All balls" || (filter === "Wickets" ? b.wicket : b.batRuns >= 4))).reverse()
   return <section className="feed">
-    <h2>Ball by ball</h2>
+    <div className="row"><h2>Ball by ball</h2>
+      <button onClick={()=>setThrough(paused?undefined:m.lastSeq)} disabled={!m.balls.length}>
+        {paused ? "Resume"+(m.lastSeq>through?" · "+(m.lastSeq-through)+" new":"") : "Pause feed"}
+      </button>
+    </div>
     <div className="filters">{["All balls","Boundaries","Wickets"].map(value =>
       <button key={value} aria-pressed={value===filter} onClick={()=>{setFilter(value); setLimit(10)}}>{value}</button>
     )}</div>
@@ -85,11 +92,17 @@ function Feed({m}: {m: Snapshot}) {
         <span className="mini">{ball.score.runs}/{ball.score.wickets}<small>{ball.innings===1?"1st":"2nd"} inn</small></span>
       </div>
     )}
-    {list.length>limit && <button className="more" onClick={()=>setLimit(n=>n+10)}>Show earlier balls</button>}
+    {list.length>limit && <button className="more" onClick={()=>{if (!paused) setThrough(m.lastSeq); setLimit(n=>n+10)}}>Show earlier balls</button>}
   </section>
 }
 function App() {
   const {match, status, board, revision, messages} = useMatch()
+  const [compact,setCompact] = useState(false)
+  useEffect(()=>{
+    const update = () => setCompact(window.scrollY>310)
+    window.addEventListener("scroll",update,{passive:true})
+    return ()=>window.removeEventListener("scroll",update)
+  },[])
   const [view,setView] = useState("Feed")
   const [session,setSession] = useState<Session>()
   useEffect(()=>{
@@ -107,12 +120,19 @@ function App() {
       {match ? <>
         <div className="eyebrow">Demo match <span>·</span> Game {match.cycle} <span>·</span> 5 overs</div>
         <h1>{match.teams[0]} <span>vs</span> {match.teams[1]}</h1>
+        {compact && <div className="strip row">
+          <b>{match.teams[match.innings-1]}　{match.score.runs}/{match.score.wickets}</b>
+          <span>{overs(match.score.legalBalls)} ov · {status}</span>
+        </div>}
+        {status!=="Live" && <p className="notice">{status} · Showing the last saved score
+          {match.balls.length>0 && " at "+new Date(match.balls.at(-1)!.recordedAt).toLocaleTimeString()}</p>}
         <div className="grid">
           <Scoreboard m={match}/>
           <div className="panel centre">
-            <nav aria-label="Match views">{["Feed","Predict","Chat","Ask"].map(item=>
+            <nav aria-label="Match views">{["Feed","Card","Predict","Chat","Ask"].map(item=>
               <button key={item} aria-pressed={view===item} onClick={()=>setView(item)}>{item}</button>)}</nav>
             <div hidden={view!=="Feed"}><Feed m={match}/></div>
+            {view==="Card" && <Scorecard m={match}/>}
             <div hidden={view!=="Ask"}><Ask connected={status==="Live"}/></div>
             <div hidden={view!=="Chat"}>
               <Chat messages={messages} session={session} revision={revision} visible={view==="Chat"} connected={status==="Live"}/>
@@ -121,7 +141,7 @@ function App() {
               session={session} connected={status==="Live"} board={board} revision={revision}/>}
           </div>
         </div>
-      </> : <p className="panel empty">{status === "Connecting" ? "Loading the match…" : "Match unavailable. Retrying…"}</p>}
+      </> : <p className="panel empty">{status === "Connecting" ? "Loading the match…" : status==="Offline" ? "Offline. Waiting for a connection…" : "Match unavailable. Retrying…"}</p>}
     </main>
   </>
 }

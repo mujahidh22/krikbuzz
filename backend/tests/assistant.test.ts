@@ -73,3 +73,17 @@ test("slow commentary never holds the writer, rejects inventions and recovers a 
   assert.equal(await dispatch(db,()=>{}),2)
   assert.equal(await claim(db),undefined)
 })
+
+test("the queue drains one validated line per attempt after an outage",async t=>{
+  const {db} = await fixture(t)
+  for (const o of ["wide","noBallFour",1,0,2,"wicket","bye",4] as const) await tick(db,()=>o,"demo")
+  assert.equal(await runJob(db,async()=>{throw new Error("offline")}),"retry")
+  await db.query("UPDATE commentary_jobs SET due_at=now()")
+  for (let i=0;i<8;i++) {
+    assert.equal(await runJob(db,async (_task,_prompt,input)=>(input as {lines:string[]}).lines[0]),"done")
+  }
+  const history = await range(db,"demo",0,8)
+  assert.equal(history.length,8)
+  assert(history.every(b=>b.commentary && !/[{}\n]/.test(b.commentary)))
+  assert.equal(await claim(db),undefined)
+})

@@ -10,8 +10,13 @@ export function applyBall(current: Snapshot, ball: Ball): Snapshot {
     attempt: ball.overDone ? 0 : ball.delivery,
     overRuns: ball.overDone ? 0 : ball.overRuns
   }
+  const balls = [...current.balls,ball]
+  // Retain the whole game plus the previous finish, even after many extras.
+  const cycle = ball.transition?.next.cycle ?? current.cycle
+  const first = balls.findIndex(b=>b.cycle===cycle)
+  const offset = Math.max(0, Math.min(balls.length-80, first<0 ? balls.length-1 : first-1))
   return { ...current, ...state, lastSeq: ball.seq,
-    predictionTarget: ball.predictionTarget, balls: [...current.balls.slice(-79), ball] }
+    predictionTarget: ball.predictionTarget, balls: balls.slice(offset) }
 }
 
 export function previousFinish(m: Snapshot) {

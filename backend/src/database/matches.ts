@@ -35,7 +35,18 @@ export async function snapshot(db: Pool, id: string) {
   if (!row) return
   const current = describe(row)
   // The fixed upper bound makes the snapshot consistent even if another ball commits now.
-  return { ...current, lineups, balls: await range(db, id, Math.max(0, current.lastSeq - 80), current.lastSeq) }
+  // A game can exceed 80 attempts after extras. Keep all its deliveries for the scorecard.
+  const first = (await db.query(
+    "SELECT seq FROM balls WHERE match_id=$1 AND cycle=$2 ORDER BY seq LIMIT 1",[id,current.cycle])).rows[0]
+  let cursor = Math.max(0, Math.min(current.lastSeq-80, Number(first?.seq ?? current.lastSeq)-2))
+  const balls: Ball[] = []
+  while (cursor<current.lastSeq) {
+    const chunk = await range(db,id,cursor,current.lastSeq)
+    if (!chunk.length) throw new Error("Missing scorecard deliveries")
+    balls.push(...chunk)
+    cursor = chunk.at(-1)!.seq
+  }
+  return { ...current, lineups, balls }
 }
 
 export function tick(db: Pool, pick: (s: State) => Outcome = simulate, manualId?: string) {

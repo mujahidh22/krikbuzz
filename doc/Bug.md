@@ -2,6 +2,8 @@
 
 - [B001 · Rejected cursor recovery](bugs/B001-stale-cursor.md)
 - [B002 · Game-ending delivery visibility](bugs/B002-last-ball.md)
+- [B003 · Browser offline status](bugs/B003-offline-status.md)
+- [B004 · Long game scorecard](bugs/B004-scorecard-window.md)
 
 Track environment limitations in [Handover](Handover.md).
 

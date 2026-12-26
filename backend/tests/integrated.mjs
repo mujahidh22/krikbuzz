@@ -35,11 +35,17 @@ try {
   delete process.env.BASE_URL
   const origin = "http://127.0.0.1:"+process.env.PORT
   console.log("Local benchmark with simulated model responses",origin)
-  cleanup.push(startScheduler(db,hub.publish),startDispatch(db,hub.broadcast),startCommentary(db,model))
+  const stopScheduler = startScheduler(db,hub.publish)
+  cleanup.push(stopScheduler,startDispatch(db,hub.broadcast),startCommentary(db,model))
   const post = async(path,body,token)=>{
     const res = await fetch(origin+"/api/"+path,{method:"POST",headers:{
       "Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})
     },body:JSON.stringify(body)})
+    if (path.endsWith("predictions") && res.status===409) {
+      const rejected = await res.json()
+      assert.equal(rejected.error.code,"OVER_LOCKED")
+      return
+    }
     assert.equal(res.status,200)
     return res.json()
   }
@@ -62,9 +68,17 @@ try {
     }
   }
   await Promise.all([activity(),import("./live.mjs")])
-  const {rows:[row]} = await db.query("SELECT count(*) AS balls,count(line) AS lines FROM commentary_jobs")
-  console.log("Simulated commentary coverage at stop",row)
-  assert(Number(row.lines)>=Number(row.balls)-2)
+  stopScheduler()
+  const deadline = Date.now()+15000
+  for (;;) {
+    const {rows:[row]} = await db.query("SELECT count(*) AS balls,count(line) AS lines FROM balls LEFT JOIN commentary_jobs USING(match_id,seq)")
+    if (row.balls===row.lines) {
+      console.log("Simulated commentary coverage after drain",row)
+      break
+    }
+    assert(Date.now()<deadline,"Missing commentary after drain")
+    await sleep(250)
+  }
 } finally {
   cleanup.forEach(fn=>fn())
   hub.close()

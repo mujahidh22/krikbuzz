@@ -144,3 +144,21 @@ time {white-space:nowrap;font-size:12px;color:#526380}
 .questions button {text-align:left}
 button {min-height:44px}
 @media(min-width:851px){.column {position:sticky;top:18px}}
+
+.card table {width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+.card th,.card td {padding:10px 2px;border-bottom:1px solid #e1e7ef;text-align:right}
+.card th:first-child {text-align:left}
+.card small {color:#53617d;font-weight:400;display:block}
+.notice {background:#fff1d5;color:#6f4603;margin-bottom:12px;padding:10px 16px;border-radius:12px;font-size:14px}
+.strip {display:none}
+@media(max-width:850px){
+  .strip {display:flex;position:fixed;top:0;left:0;right:0;background:#112045;color:white;z-index:2;font-size:13px;padding:12px 14px;gap:4px}
+  html {scroll-padding-top:52px}
+}
+@media(max-width:390px){
+  .centre nav {gap:2px;padding:6px 4px}
+  .centre nav button {padding-inline:2px;font-size:12px}
+  .strip {font-size:12px}
+  .feed h2 {font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){* {scroll-behavior:auto}}

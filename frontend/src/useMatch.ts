@@ -30,8 +30,18 @@ export function useMatch() {
     let stopped = false
     let failures = 0
     let lastSeen = Date.now()
+    let attempt = 0
+    const offline = () => {
+      attempt++
+      clearTimeout(timer)
+      const socket = ws
+      ws = undefined
+      socket?.close()
+      setStatus("Offline")
+    }
     const retry = () => {
       if (stopped) return
+      if (!navigator.onLine) return offline()
       setStatus("Reconnecting")
       clearTimeout(timer)
       timer = window.setTimeout(connect, Math.min(10000, 500 * 2 ** failures++) + Math.random()*300)
@@ -39,11 +49,14 @@ export function useMatch() {
 
     async function connect() {
       if (stopped) return
+      const id = ++attempt
       try {
-        current = await synchronize(current, path => fetch(path, {
+        if (!navigator.onLine) return offline()
+        const restored = await synchronize(current, path => fetch(path, {
           cache: "no-store", signal: AbortSignal.timeout(10000)
         }))
-        if (stopped) return
+        if (stopped || id!==attempt) return
+        current = restored
         setMatch(current)
         const scheme = location.protocol === "https:" ? "wss:" : "ws:"
         const client = new WebSocket(scheme + "//" + location.host + "/ws?matchId=demo&since=" + current.lastSeq)
@@ -91,15 +104,25 @@ export function useMatch() {
           if (client === ws) retry()
         }
       } catch {
-        retry()
+        if (id===attempt) retry()
       }
     }
+    const online = () => {
+      if (ws?.readyState===WebSocket.OPEN) return
+      clearTimeout(timer)
+      setStatus("Reconnecting")
+      void connect()
+    }
+    window.addEventListener("offline",offline)
+    window.addEventListener("online",online)
     const watchdog = setInterval(() => {
       if (ws?.readyState === WebSocket.OPEN && Date.now() - lastSeen > 7500) ws.close()
     }, 1500)
     void connect()
     return () => {
       stopped = true
+      window.removeEventListener('offline',offline)
+      window.removeEventListener('online',online)
       clearInterval(watchdog)
       clearTimeout(timer)
       ws?.close()
