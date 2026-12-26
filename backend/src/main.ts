@@ -15,7 +15,7 @@ const hub = attachHub(server, pool)
 server.on("request", createApp(pool, hub.publish, model))
 const port = Number(process.env.PORT ?? 3100)
 server.listen(port, () => console.log("Krikbuzz listening on port", port))
-const stopCommentary = startCommentary(pool,model)
+const stopCommentary = startCommentary(pool,model,Number(process.env.LLM_COMMENTARY_INTERVAL_MS ?? 0))
 const stopDispatch = startDispatch(pool,hub.broadcast)
 const stopScheduler = startScheduler(pool, hub.publish)
 const stop = () => {

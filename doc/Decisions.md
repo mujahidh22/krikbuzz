@@ -77,3 +77,7 @@ Use the pinned cycle and upper sequence for questions. Cross-check model labels 
 ## 2026-12-26 · D019 · Scorecard and recovery
 
 Keep the current game and previous finish for the detailed scorecard. Allow pausing the visible feed independently of score delivery. Keep the last score visible while offline and prevent new submissions. Recovery uses the in-memory cursor until a reload. Browser emulation does not establish physical-device or screen-reader compatibility.
+
+## 2026-12-26 · D020 · Free OpenRouter model
+
+Use the free Nemotron variant with short responses. Other candidates returned 429 or exhausted the 64-token budget. With 50 daily requests and roughly 34,560 daily deliveries, use an optional interval to spend about 24 requests per uninterrupted day on background commentary. Keep interactive requests independent. The default for other deployments remains full processing.

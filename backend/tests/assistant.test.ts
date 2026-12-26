@@ -4,9 +4,27 @@ import { demoPath, fixture } from "./http.ts"
 import { tick, range } from "../src/database/matches.ts"
 import { claim,finish } from "../src/database/commentary.ts"
 import { dispatch } from "../src/database/events.ts"
-import { runJob } from "../src/commentary.ts"
+import { runJob, startCommentary } from "../src/commentary.ts"
 import { answer } from "../src/ask.ts"
 import { capture } from "../src/database/facts.ts"
+
+test("a free-tier interval samples the newest ball and leaves the backlog pending", {timeout:5000}, async t=>{
+  const {db} = await fixture(t)
+  await tick(db,()=>1,"demo")
+  await tick(db,()=>4,"demo")
+  let calls = 0
+  const stop = startCommentary(db,async (_task,_prompt,input)=>{
+    calls++
+    return (input as {lines:string[]}).lines[0]
+  },3600000)
+  t.after(stop)
+  while (!(await range(db,"demo",1,2))[0].commentary) {
+    await new Promise(resolve=>setTimeout(resolve,20))
+  }
+  await new Promise(resolve=>setTimeout(resolve,600))
+  assert.equal(calls,1)
+  assert.equal((await range(db,"demo",0,1))[0].commentary,null)
+})
 
 test("a slow classifier sees only the captured game and cannot inject figures",async t=>{
   const started = Promise.withResolvers<void>()

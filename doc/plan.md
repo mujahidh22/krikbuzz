@@ -19,8 +19,8 @@ Mark each milestone complete only after its checks pass. [Feature records](Featu
 | ☑ | 3 | M3 socket hub and first mobile score/feed screen | [F003](features/F003-live-screen.md) passed local browser checks and 5,000 ordered frame receipts. Sustained pressure and room isolation passed locally. Public timing is deferred to release. |
 | ☑ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
 | ☑ | 5 | M4 prediction transactions, settlement, leaderboard and UI | Prove uniqueness, first-ball locking, exact bucket edges, void handling, live updates, and retry safety. |
-| ☐ | 6 | M5 chat history, live events, limiter and AI moderation | [F007](features/F007-chat.md) passed local fixture checks. Real-provider testing remains open. |
-| ☐ | 7 | M6 commentary jobs and grounded Ask | [F008](features/F008-match-assistant.md) passed deterministic tests. Actual provider smoke and quality checks remain open. |
+| ☐ | 6 | M5 chat history, live events, limiter and AI moderation | [F007](features/F007-chat.md) passed local fixture checks and the free model allowed benign text and blocked an insult. |
+| ☐ | 7 | M6 commentary jobs and grounded Ask | [F008](features/F008-match-assistant.md) passed deterministic tests and real-provider smoke checks. Continuous commentary coverage remains open. |
 | ☐ | 8 | M7 responsive UX, accessibility and recovery | [F009](features/F009-match-ux.md) covers browser widths, keyboard, accessibility tree and offline recovery. Hands-on device and screen-reader verification remain open. |
 | ☐ | 9 | Mandatory release and walkthrough | [Local integrated benchmark](features/F009-match-ux.md) passed. Public testing is deferred at the user’s request. |
 | ☐ | 10 | Offline PWA scorecard | Reload offline on a phone, verify score age, then reconnect across an innings break. Repeat the mandatory checks. |
@@ -105,6 +105,8 @@ Register a fan in the UI. For local operator access, run `npm run role -- fan@ex
 ### Model configuration
 
 Set `LLM_BASE_URL` (including the provider's version path), `LLM_MODEL` and `LLM_API_KEY` in `backend/.env`. The adapter adds `/chat/completions`. Use HTTPS for remote endpoints. Loopback servers can omit the key. Use named entries on separate lines. A bare secret can appear in a configuration parse error. Restart the native backend or run `docker compose up -d --force-recreate app` after changes. Chat stays read-only until a moderation provider is configured. Never put credentials in the frontend or commit them. Without model settings, Ask uses a small set of supported question forms and the feed shows local descriptions. Each new ball creates a job. Enabling a provider also runs the pending queue, so check quotas and cost first. There is no automatic backfill for balls predating migration 006.
+
+The free setup in `backend/.env.example` uses [NVIDIA Nemotron 3.5 Lightning](https://openrouter.ai/nvidia/nemotron-3.5-lightning:free) with `LLM_REASONING_EFFORT=none` for short replies. `LLM_COMMENTARY_INTERVAL_MS=3600000` samples the newest pending delivery at startup and waits an hour between background requests per process. Other balls keep local descriptions. Restarts reset the timer. The [free request limits](https://openrouter.ai/docs/api_reference/limits) apply to Ask and chat too. Only unset the interval with enough capacity for both new deliveries and older queued jobs.
 
 ### Check the public API
 

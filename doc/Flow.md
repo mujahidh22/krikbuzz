@@ -50,3 +50,7 @@
 ## Scorecard and recovery
 
 `main.tsx` shares one `useMatch` connection across Feed, Card, Predict, Chat and Ask. `Scorecard.tsx` groups the current game by innings and calculates bat and bowling figures. `feed.ts` retains earlier attempts through rollover. On an offline event `useMatch` invalidates the active attempt and socket. Going online invokes `synchronize` before resubscription. Chat reads the API retry interval and retains unsent text across tabs.
+
+## Free model settings
+
+`main.ts` passes the interval from the backend environment to `startCommentary`. A positive value runs only the newest-job loop with a cooldown after a request. Older jobs remain pending. `createModel` in `model.ts` passes the optional short-answer setting to OpenRouter. Chat and Ask bypass the background timer.

@@ -26,3 +26,5 @@
 **F008** — Baseline `15fcd8a`. Stop commentary workers by removing provider settings and restarting. Keep migration 006 and completed lines. Restore the previous runtime if needed. Confirm the cursor still advances and no tokens or prompts appear in logs.
 
 **F009** — Baseline `a084732`. Restore both projects to the baseline and rebuild. No schema changes are needed. Retest the live connection, offline badge, paused feed and long scorecard. Preserve ignored environment files and both database volumes.
+
+**F008 free model** — Baseline `c01929a`. Clear `LLM_MODEL` in the ignored backend environment and recreate only the app to stop provider calls. Preserve the database and pending jobs. To restore full processing on a higher-capacity endpoint, remove the interval and optional effort settings after checking the backlog. Recheck health, the live cursor and moderation status.

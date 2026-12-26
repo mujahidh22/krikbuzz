@@ -37,8 +37,10 @@ export async function runJob(db:Pool,model:Model,fresh=false) {
   }
 }
 
-export function startCommentary(db:Pool,model?:Model) {
+export function startCommentary(db:Pool,model?:Model,intervalMs=0) {
   if (!model) return ()=>{}
+  if (!Number.isSafeInteger(intervalMs) || intervalMs<0 || intervalMs>2147483647)
+    throw new Error("Invalid LLM_COMMENTARY_INTERVAL_MS")
   let stopped = false
   const timers:NodeJS.Timeout[] = []
   // Reserve one slot for recent balls while the second drains older jobs.
@@ -47,10 +49,12 @@ export function startCommentary(db:Pool,model?:Model) {
     try {
       const outcome = await runJob(db,model!,slot===0)
       if (outcome==="retry") delay = 5000
+      if (outcome!=="idle") delay = Math.max(delay,intervalMs)
     } catch { delay=5000; console.error("Commentary worker unavailable, retrying") }
     if (!stopped) timers[slot] = setTimeout(work,delay,slot)
   }
   void work(0)
-  void work(1)
+  // A quota-limited demo only samples fresh deliveries. Keep older jobs for later.
+  if (!intervalMs) void work(1)
   return ()=>{stopped=true;timers.forEach(clearTimeout)}
 }

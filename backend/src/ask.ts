@@ -39,7 +39,7 @@ export async function answer(facts:Facts,question:string,model?:Model) {
   }
   if (model) {
     const classification = await model("intent",
-      "Classify the cricket question. Output exactly one label: top (leading batter), score, rate (run rate), out (dismissals), over (last over runs), need (chase), player (individual runs), unknown.",
+      "Classify the cricket question. Output exactly one label: top (top scorer or leading batter), score (team runs and wickets), rate (run rate), out (dismissals), over (last over runs), need (chase), player (individual runs), unknown.",
       {question})
     if (classification==="unknown") return refusal
     if (!Object.hasOwn(intents,classification)) throw unavailable()
