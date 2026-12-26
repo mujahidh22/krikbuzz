@@ -13,6 +13,7 @@
     "role": "node --env-file-if-exists=.env src/database/admin.ts",
     "db:setup": "node --env-file-if-exists=.env src/database/setup.ts",
     "test": "node --env-file-if-exists=.env --test \"tests/*.test.ts\"",
+    "test:integrated": "node --env-file-if-exists=.env tests/integrated.mjs",
     "test:live": "node --env-file-if-exists=.env tests/live.mjs"
   },
   "dependencies": {

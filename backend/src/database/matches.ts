@@ -24,9 +24,10 @@ export async function head(db: Pool, id: string) {
 
 export async function range(db: Pool, id: string, since: number, through: number): Promise<Ball[]> {
   const { rows } = await db.query(
-    "SELECT payload FROM balls WHERE match_id=$1 AND seq>$2 AND seq<=$3 ORDER BY seq LIMIT 256",
+    `SELECT b.payload,j.line FROM balls b LEFT JOIN commentary_jobs j USING(match_id,seq)
+     WHERE b.match_id=$1 AND b.seq>$2 AND b.seq<=$3 ORDER BY b.seq LIMIT 256`,
     [id, since, through])
-  return rows.map(row => row.payload)
+  return rows.map(row => ({...row.payload,commentary:row.line ?? null}))
 }
 
 export async function snapshot(db: Pool, id: string) {
@@ -53,6 +54,7 @@ export function tick(db: Pool, pick: (s: State) => Outcome = simulate, manualId?
     await client.query(
       "UPDATE matches SET state=$1, last_seq=$2, next_tick_at=clock_timestamp()+interval '2.5 seconds' WHERE id=$3",
       [next, seq, row.id])
+    await client.query("INSERT INTO commentary_jobs(match_id,seq) VALUES ($1,$2)",[row.id,seq])
     if (ball.overDone || ball.transition)
       await enqueue(client,row.id,{type:"leaderboard",cycle:ball.cycle,closingSeq:seq})
     return ball

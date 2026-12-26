@@ -88,7 +88,7 @@ export function deliver(s: State, outcome: Outcome) {
   }
   const event = {
     type: "ball" as const, cycle, innings, over, delivery, striker, bowler,
-    legal, extras, batRuns, wicket, runs, score, overRuns, overDone, commentary: null,
+    legal, extras, batRuns, wicket, runs, score, overRuns, overDone, commentary: null as string | null,
     predictionTarget: predictionTarget(next), transition: ended ? { result, next } : null,
     // Include the crease after this attempt so reconnecting clients never guess strike.
     crease: { strike: next.strike, partner: next.partner, freeHit: next.freeHit }

@@ -16,6 +16,17 @@ export function useMatch() {
     let current: Snapshot | undefined
     let ws: WebSocket | undefined
     let timer: number
+    const early = new Map<number,string>()
+    function patch(seq:number,text:string) {
+      if (!current) return
+      if (seq>current.lastSeq) {
+        if (early.size>=80) early.delete(early.keys().next().value!)
+        early.set(seq,text)
+      } else {
+        current = {...current,balls:current.balls.map(b=>b.seq===seq?{...b,commentary:text}:b)}
+        setMatch(current)
+      }
+    }
     let stopped = false
     let failures = 0
     let lastSeen = Date.now()
@@ -39,6 +50,14 @@ export function useMatch() {
         ws = client
         client.onopen = () => {
           if (client !== ws || stopped) return
+          // A line may have been published after the snapshot and before subscription.
+          void fetch("/api/matches/demo/snapshot",{cache:"no-store",signal:AbortSignal.timeout(6000)})
+            .then(async response=>{
+              if (!response.ok) return
+              const data = await response.json() as Snapshot
+              if (client!==ws || stopped) return
+              for (const b of data.balls) if (b.commentary) patch(b.seq,b.commentary)
+            }).catch(()=>{})
           setRevision(n=>n+1)
           setStatus("Syncing")
           lastSeen = Date.now()
@@ -46,7 +65,8 @@ export function useMatch() {
         client.onmessage = ({ data }) => {
           if (!current || stopped || client !== ws) return
           try {
-            const ball = JSON.parse(data) as Ball | {type:"chat";message:Message} | (Board & {type:"leaderboard"})
+            const ball = JSON.parse(data) as Ball | {type:"commentary";text:string;ballSeq:number} | {type:"chat";message:Message} | (Board & {type:"leaderboard"})
+            if (ball.type==="commentary") return patch(ball.ballSeq,ball.text)
             if (ball.type==="chat") {
               setMessages(old=>mergeMessages(old,[ball.message]))
               return
@@ -57,6 +77,8 @@ export function useMatch() {
             }
             if (ball.type !== "ball") return
             current = applyBall(current, ball)
+            const line = early.get(ball.seq)
+            if (line) {patch(ball.seq,line);early.delete(ball.seq)}
             lastSeen = Date.now()
             failures = 0
             setMatch(current)

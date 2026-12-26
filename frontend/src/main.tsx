@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client"
 import { useEffect, useState } from "react"
+import { Ask } from "./Ask"
 import { Chat } from "./Chat"
 import { Predictions } from "./Predictions"
 import { Account } from "./Account"
@@ -80,7 +81,7 @@ function Feed({m}: {m: Snapshot}) {
       <div className="delivery" key={ball.seq}>
         <span className="number">{ball.over-1}.{ball.legal ? (ball.score.legalBalls-1)%6+1 : ball.score.legalBalls%6+1}</span>
         <Dot ball={ball}/>
-        <div><strong>{label(ball)}</strong><div className="sub">{ball.bowler} to {ball.striker}</div></div>
+        <div><strong>{ball.commentary ?? label(ball)}</strong><div className="sub">{ball.bowler} to {ball.striker}</div></div>
         <span className="mini">{ball.score.runs}/{ball.score.wickets}<small>{ball.innings===1?"1st":"2nd"} inn</small></span>
       </div>
     )}
@@ -109,9 +110,10 @@ function App() {
         <div className="grid">
           <Scoreboard m={match}/>
           <div className="panel centre">
-            <nav aria-label="Match views">{["Feed","Predict","Chat"].map(item=>
+            <nav aria-label="Match views">{["Feed","Predict","Chat","Ask"].map(item=>
               <button key={item} aria-pressed={view===item} onClick={()=>setView(item)}>{item}</button>)}</nav>
             <div hidden={view!=="Feed"}><Feed m={match}/></div>
+            <div hidden={view!=="Ask"}><Ask connected={status==="Live"}/></div>
             <div hidden={view!=="Chat"}>
               <Chat messages={messages} session={session} revision={revision} visible={view==="Chat"} connected={status==="Live"}/>
             </div>

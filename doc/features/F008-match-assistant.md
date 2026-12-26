@@ -1,0 +1,11 @@
+# F008 · Commentary and Ask
+
+Baseline `15fcd8a`. Keep provider work off the delivery path. Store validated one-line commentary per delivery, support recovery and answer questions from a pinned game. Exercise lease expiry, incorrect provider output, retries, unsupported questions and player ties.
+
+## Results
+
+An initial Express parameter typing error was fixed before running both builds. All 19 backend and two frontend tests passed. A question paused after delivery 5 returned the earlier 5-run leader after delivery 8 made that 9. Verified ties, absent players, refusals, nonblocking generation, invalid lines, lease reclaim and duplicate completion. Live model quality and capacity still require provider configuration.
+
+## Integrated local load
+
+`npm run test:integrated` used a disposable schema, five fans posting chat and predictions, an extra paused reader and simulated 1.7-second provider calls. Sequences 3–102 reached all 50 measured clients exactly once in order. The 5,000 frame receipts had median 17 ms, p95 69 ms, p99 151 ms and maximum 254 ms. Maximum simulator gap was 2,673 ms. At stop 101 of 102 lines were ready, with the final job pending. A separate ten-client probe disconnected after 50, caught up 51–55 and saw live 56. These are loopback results with a fixture, excluding external network and model performance.

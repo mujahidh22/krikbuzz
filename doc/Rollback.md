@@ -22,3 +22,5 @@
 **F006** — Baseline `5adfbf8`. Restore the pre-prediction API and client together. Retain migration 004 and all picks. Recheck admin simulation, sockets and history before resuming.
 
 **F007** — Baseline `b9815cc`. Restore the prior code, keep migration 005 and chat rows. Verify no new messages are being admitted and the live match still advances.
+
+**F008** — Baseline `15fcd8a`. Stop commentary workers by removing provider settings and restarting. Keep migration 006 and completed lines. Restore the previous runtime if needed. Confirm the cursor still advances and no tokens or prompts appear in logs.

@@ -69,3 +69,7 @@ Lock the match for shared reads before inserting picks. Use the immutable final 
 ## 2026-12-26 · D017 · Moderated chat
 
 Use built-in fetch for an OpenAI-compatible endpoint. Supply secrets only in the backend. Serialize rolling admission under a user lock, then release the transaction before moderation. The room is read-only when no provider is configured. Reject ambiguous responses. Attempts count even on rejection.
+
+## 2026-12-26 · D018 · Grounded match assistant
+
+Use the pinned cycle and upper sequence for questions. Cross-check model labels against supported question forms and substitute facts in code. With no configured model, these same forms work locally. The model can only choose a line from templates specific to that delivery. Wording is intentionally constrained. Never send other deliveries or match context for commentary.

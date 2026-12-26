@@ -19,6 +19,7 @@ export type Ball = {
   matchId: string
   seq: number
   recordedAt: string
+  commentary?: string | null
   cycle: number
   innings: number
   over: number

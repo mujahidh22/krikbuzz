@@ -1,0 +1,75 @@
+// Long-running local benchmark. All accounts and deliveries live in a disposable schema.
+import { randomUUID } from "node:crypto"
+import { once } from "node:events"
+import { createServer } from "node:http"
+import { setTimeout as sleep } from "node:timers/promises"
+import assert from "node:assert/strict"
+import pg from "pg"
+import { WebSocket } from "ws"
+import { connect, initialize } from "../src/database/index.ts"
+import { startDispatch } from "../src/database/events.ts"
+import { startCommentary } from "../src/commentary.ts"
+import { startScheduler } from "../src/scheduler.ts"
+import { attachHub } from "../src/hub.ts"
+import { createApp } from "../src/app.ts"
+
+const schema = "bench_"+randomUUID().replaceAll("-","")
+const admin = connect()
+const db = new pg.Pool({connectionString:process.env.DATABASE_URL,options:"-c search_path="+schema})
+const server = createServer()
+const hub = attachHub(server,db)
+const model = async (task,_prompt,data)=>{
+  if (task==="moderation") return data.text==="blocked fixture" ? "BLOCK" : "ALLOW"
+  if (task==="intent") return "top"
+  await sleep(1700)
+  return data.lines[0]
+}
+const cleanup = []
+try {
+  await admin.query("CREATE SCHEMA "+schema)
+  await initialize(db)
+  server.on("request",createApp(db,hub.publish,model))
+  server.listen(Number(process.env.BENCH_PORT ?? 0),"127.0.0.1")
+  await once(server,"listening")
+  process.env.PORT = String(server.address().port)
+  delete process.env.BASE_URL
+  const origin = "http://127.0.0.1:"+process.env.PORT
+  console.log("Local benchmark with simulated model responses",origin)
+  cleanup.push(startScheduler(db,hub.publish),startDispatch(db,hub.broadcast),startCommentary(db,model))
+  const post = async(path,body,token)=>{
+    const res = await fetch(origin+"/api/"+path,{method:"POST",headers:{
+      "Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})
+    },body:JSON.stringify(body)})
+    assert.equal(res.status,200)
+    return res.json()
+  }
+  const users = await Promise.all(Array.from({length:5},async(_,i)=>
+    (await post("auth/signup",{name:"Test "+i,email:"test"+i+"@local.test",password:randomUUID()})).token))
+  const stalled = new WebSocket(origin.replace("http","ws")+"/ws?matchId=demo&since=0")
+  await once(stalled,"open")
+  stalled.pause()
+  cleanup.push(()=>stalled.terminate())
+  const activity = async()=>{
+    let last
+    for(let i=0;i<12;i++){
+      await sleep(16000)
+      const {predictionTarget:target} = (await (await fetch(origin+"/api/matches")).json()).matches[0]
+      await Promise.all(users.map(token=>post("matches/demo/chat",{text:"Nice shot!"},token)))
+      if (target && JSON.stringify(target)!==last) {
+        last = JSON.stringify(target)
+        await Promise.all(users.map(token=>post("matches/demo/predictions",{...target,bucket:"6-10"},token)))
+      }
+    }
+  }
+  await Promise.all([activity(),import("./live.mjs")])
+  const {rows:[row]} = await db.query("SELECT count(*) AS balls,count(line) AS lines FROM commentary_jobs")
+  console.log("Simulated commentary coverage at stop",row)
+  assert(Number(row.lines)>=Number(row.balls)-2)
+} finally {
+  cleanup.forEach(fn=>fn())
+  hub.close()
+  server.close()
+  await db.end()
+  await admin.query("DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+  await admin.end()
+}

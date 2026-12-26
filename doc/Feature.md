@@ -23,3 +23,4 @@ Create a new `doc/features/FNNN-short-title.md` for each later feature. Link it 
 - [F005 · Accounts and admin simulation](features/F005-auth.md)
 - [F006 · Predictions and standings](features/F006-predictions.md)
 - [F007 · Moderated chat](features/F007-chat.md)
+- [F008 · Commentary and Ask](features/F008-match-assistant.md)

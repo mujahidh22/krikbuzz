@@ -4,6 +4,7 @@ import type { Pool } from "pg"
 import { health, parseCursor } from "./contracts/index.ts"
 import { head, matches, range, snapshot } from "./database/matches.ts"
 
+import { registerAsk } from "./ask.ts"
 import { registerChat } from "./chat.ts"
 import type { Model } from "./model.ts"
 import { registerPredictions } from "./predictions.ts"
@@ -18,12 +19,20 @@ export function createApp(db: Pool, publish: (ball: Ball) => void = () => {}, mo
   registerAuth(app, db, publish)
   registerPredictions(app,db)
   registerChat(app,db,model)
+  registerAsk(app,db,model)
   app.get("/api/health", (_req, res) => res.json(health))
   app.get("/api/matches", async (_req, res) => res.json({ matches: await matches(db) }))
   app.get("/api/matches/:id/snapshot", async (req, res) => {
     const match = await snapshot(db, req.params.id)
     if (!match) return res.status(404).json({ error: { code: "MATCH_NOT_FOUND", message: "Unknown match" } })
     return res.json(match)
+  })
+  app.get("/api/matches/:id/balls/:seq",async(req,res)=>{
+    const seq = parseCursor(req.params.seq)
+    if (!seq) throw new Problem(400,"BAD_SEQUENCE","Invalid delivery")
+    const [ball] = await range(db,req.params.id,seq-1,seq)
+    if (!ball) throw new Problem(404,"BALL_NOT_FOUND","Unknown delivery")
+    res.json(ball)
   })
   app.get("/api/matches/:id/balls", async (req, res) => {
     const id = req.params.id

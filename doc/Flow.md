@@ -42,3 +42,7 @@
 ## Moderated chat
 
 `Chat.tsx` merges GET history, HTTP echo and socket events by message ID. `chat.ts` authorizes the user, calls `database/chat.ts` to reserve a slot and applies explicit rules before `model.ts` requests moderation. Only ALLOW leads to `saveMessage`, which stores the message and event together.
+
+## Grounded match assistant
+
+`tick` inserts a commentary job beside each new ball. `commentary.ts` claims work through `database/commentary.ts`, releases the database connection, obtains and validates a template, then checks lease ownership before storing a single line and outbox event. `range` joins lines on replay. `useMatch` merges by ball sequence and refreshes after subscribe. `Ask.tsx` calls `ask.ts`, which reads `database/facts.ts` before classification and formats its answer from that captured game.
