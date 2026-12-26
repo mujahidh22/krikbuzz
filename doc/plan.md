@@ -14,7 +14,7 @@ Mark each milestone complete only after its checks pass. [Feature records](Featu
 
 | Done | Order | Deliverable | Completion check |
 | --- | --- | --- | --- |
-| ☑ | 1 | TypeScript workspace, Express 5, Compose, PostgreSQL migrations, shared contracts, seed, health, CI definition | Clean local startup, health and idempotent seed verified in [F001](Feature.md). Hosted CI and provider quota remain open. |
+| ☑ | 1 | TypeScript projects, Express 5, Compose, PostgreSQL migrations, API contracts, seed, health, CI definition | Clean local startup, health and idempotent seed verified in [F001](Feature.md). Hosted CI and provider quota remain open. |
 | ☑ | 2 | M2 scoring library, automatic simulator, match reads, snapshot, replay | Compare the hand-checked over with stored projections and replay. Verify multiple loops, restart, and recovery after a failed transaction. |
 | ☐ | 3 | M3 socket hub and first mobile score/feed screen | [F003](features/F003-live-screen.md) passed local browser checks and 5,000 ordered frame receipts. Local replay race and paused-reader tests passed. External staging and sustained backpressure checks are open. |
 | ☐ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
@@ -28,33 +28,73 @@ Mark each milestone complete only after its checks pass. [Feature records](Featu
 
 ### Workspace layout
 
-| Planned location | Responsibility |
+[Backend and frontend split](features/F004-project-split.md) defines two independent npm projects. Run npm commands inside the relevant folder. The repository root coordinates Docker, CI and documentation.
+
+| Path | Responsibility |
 | --- | --- |
-| `apps/web` | Mobile UI, normalized match state, reconnect logic, offline scorecard |
-| `apps/api` | Express 5 routers and middleware, `ws` match rooms, simulation scheduler, dispatch |
-| `apps/worker` | Durable jobs, commentary, summaries, optional push |
-| `packages/domain` | Pure scoring, innings transitions, bucket rules, deterministic fixtures |
-| `packages/contracts` | Request validation, response types, socket schemas, examples |
-| `packages/database` | PostgreSQL queries and transaction helpers shared by the API and worker |
-| `db`, `tests`, `doc` | Migrations, safe demo seed, contract/load tests, operations and walkthrough |
+| `backend/src/` | Express, WebSocket hub, scheduler, request contracts, domain scoring and PostgreSQL access |
+| `backend/db/migrations/` | Versioned SQL migrations, applied automatically on startup |
+| `backend/tests/` | API, scoring, database, hub and live load tests |
+| `frontend/src/` | React UI, browser-facing types, live state, replay and reconnect logic |
+| `frontend/tests/` | Browser recovery and game rollover fixtures |
+| `backend/` and `frontend/` | Each has its own `package.json`, `package-lock.json`, `tsconfig.json`, local `.env` and tracked `.env.example` |
+| Root | Multi-stage `Dockerfile`, `compose.yaml`, optional `compose.dev.yaml`, CI and `doc/` |
 
 ## Setup and smoke checks
 
-Run from the project root with Docker Desktop running. Local Compose defaults require no environment file. See the [configuration guide](architecture.md#configuration-boundary) before deployment.
+Choose one workflow at a time. Docker Compose uses the same named PostgreSQL volume across all three. Keep that volume when switching modes. Startup runs migrations and seeds only a missing demo.
+
+### Combined app
+
+Run from the repository root with Docker Desktop running. The combined app works on a clean clone without either local environment file.
 
 ```powershell
 docker compose up --build --wait
 docker compose exec -T app npm test
-docker compose exec -T app npm run db:setup
 Invoke-RestMethod -Uri http://127.0.0.1:3100/api/health
 ```
 
-Startup applies migrations and seeds the demo. The setup command is an optional repeatability check. Stop with `docker compose down` to retain data. The following deployment tasks also cover future services.
+Open [the bundled match](http://127.0.0.1:3100/). The Docker build runs the frontend tests and builds both projects. The test command above runs the backend suite in isolated schemas. An optional `docker compose exec -T app npm run db:setup` repeats initialization. Stop with `docker compose down`.
 
-1. Provide Docker Compose services for the app, worker and PostgreSQL with a named data volume. Put Redis behind the optional multi-instance configuration. Check that the Docker engine is running.
-2. Provide `.env.example` with empty or clearly illustrative values. Copy it to an ignored local environment file. Use test doubles for deterministic development and a separate real-provider configuration for acceptance checks.
-3. Start PostgreSQL, run migrations once, then seed `demo` idempotently. Re-running the seed must preserve history. Provision an admin through an operator-only command that accepts credentials outside shell history.
-4. Start the API and worker. Verify health, snapshot and socket delivery using the checks below. Restart the app and verify that the cursor continues.
+### Separate servers in Docker
+
+Use this for development without installing Node on the host. Run these commands from the root.
+
+```powershell
+docker compose -f compose.yaml -f compose.dev.yaml up --build --wait
+docker compose -f compose.yaml -f compose.dev.yaml exec -T frontend npm test
+docker compose -f compose.yaml -f compose.dev.yaml exec -T app npm test
+```
+
+Open [the Vite server](http://127.0.0.1:5173/). Express serves the API on port 3100. Vite proxies `/api` and `/ws` to `app:3100`. Both containers mount the source folders. Rebuild after changing packages. Stop with `docker compose -f compose.yaml -f compose.dev.yaml down` before switching to the combined app.
+
+### Separate servers with local Node 24
+
+For a fresh checkout, create only missing environment files. If using an existing development database, configure `backend/.env` with its URL and skip the Docker database command. Use a dedicated development database because the backend tests create and drop temporary schemas.
+
+```powershell
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+if (!(Test-Path frontend/.env)) { Copy-Item frontend/.env.example frontend/.env }
+docker compose -f compose.yaml -f compose.dev.yaml up -d --wait db
+```
+
+In the first terminal, from the root, run the API. The default backend URL connects to the dev database on loopback port 5433.
+
+```powershell
+Set-Location backend
+npm ci
+npm run dev
+```
+
+In a second terminal, from the root, run Vite.
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+Both projects support `npm run build` and `npm test`. The backend also supports `npm start` after building and `npm run db:setup`. The frontend supports `npm run preview` after building. In separate-server mode, open the browser on the Vite port. The API port alone does not serve the UI. See [environment settings](architecture.md#configuration-boundary) for the defaults and overrides.
 
 ### Check the public API
 
@@ -145,7 +185,7 @@ Also test a tie, all out, an over starting with a no-ball, odd runs on the last 
 
 ### Live delivery baseline
 
-For a local run, leave the app running and execute `docker compose exec -T app node tests/live.mjs`. It measures 50 clients over 100 automatic deliveries using the server container clock. This takes about four minutes. Avoid restarting the service during a baseline. The public release test below also requires external timing and separate recovery evidence.
+For a local run, leave the app running and execute `docker compose exec -T app npm run test:live`. It measures 50 clients over 100 automatic deliveries using the server container clock. This takes about four minutes. Avoid restarting the service during a baseline. The public release test below also requires external timing and separate recovery evidence.
 
 1. Record the revision, host region, topology, public URL, test time and clock uncertainty. Use a harness outside the deployment network. Measure server-to-client clock offset before and after the run.
 2. Connect 50 named clients from a recent cursor. Finish replay and record raw frame arrivals before any client deduplication. Obtain the current head `S` from HTTP after all clients are ready.

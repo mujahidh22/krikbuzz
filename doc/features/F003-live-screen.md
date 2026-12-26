@@ -12,6 +12,6 @@ Connect the live demo to a phone via the shared HTTP server. Require a consisten
 
 ## Local result · 2026-12-25
 
-Ran `tests/live.mjs` against the Compose app using the same container clock, before the two client-only fixes. All 50 clients received sequences 117 through 216 exactly once and in order (5,000 frames). Median 8 ms, p95 14 ms, p99 22 ms, maximum 79 ms at sequence 194. Longest simulator gap 2,579 ms. Ten tests passed on the rebuilt image, including the client fixes.
+Ran `backend/tests/live.mjs` against the Compose app using the same container clock, before the two client-only fixes. All 50 clients received sequences 117 through 216 exactly once and in order (5,000 frames). Median 8 ms, p95 14 ms, p99 22 ms, maximum 79 ms at sequence 194. Longest simulator gap 2,579 ms. Ten tests passed on the rebuilt image, including the client fixes.
 
 This local check does not include an internet connection, a production proxy or 100,000 fans. A final integration test deliberately paused replay after 42, committed 46 and 47, then verified delivery of 42 through 48 in order while a second reader was paused. The rebuilt image passed all 11 tests. External staging and sustained backpressure testing are still required.

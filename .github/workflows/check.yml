@@ -8,8 +8,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up --build --wait
-      - run: docker compose exec -T app npm test
+      - name: Build both projects and run frontend tests
+        run: docker compose up --build --wait
+      - name: Run backend tests against PostgreSQL
+        run: docker compose exec -T app npm test
+      - name: Check the bundled page and API
+        run: |
+          curl -fsS http://127.0.0.1:3100/ | grep 'id="root"'
+          curl -fsS http://127.0.0.1:3100/api/health | grep '"status":"ok"'
       - if: failure()
         run: docker compose logs
       - if: always()

@@ -6,7 +6,7 @@ Krikbuzz Live is a proposed mobile cricket match centre. Fans watch `demo`, pred
 
 ## System map
 
-The React/Vite client connects to a single Node.js server. **Express 5** handles the HTTP API and **`ws`** handles WebSocket connections. The API and a separate background worker share **PostgreSQL**.
+The React/Vite frontend connects to the Node.js backend through HTTP and WebSocket. **Express 5** serves the API, **`ws`** manages rooms and **PostgreSQL** stores match history. The worker and model integrations shown below are planned. See [execution flow](Flow.md) for what runs today.
 
 The server simulates a delivery every **2.5 seconds** with no gap over three seconds. Each committed ball must reach **every connected fan in under one second**.
 
@@ -52,7 +52,12 @@ flowchart TB
 | Chat and Ask | Rate-limit requests, moderate before publish and resolve questions against a fixed point in the game. | [AI boundaries](#ai-and-chat) |
 | Worker | Lease durable jobs, validate commentary and publish results. Optional innings summaries and wicket push use separate job types. | [Worker recovery](#worker-recovery) |
 
-All modules use TypeScript. Share pure cricket and prediction rules through `packages/domain` and wire types and validation through `packages/contracts`. Keep database transactions in server-side helpers shared by the API and worker. The browser has no database or provider credentials.
+### Project boundaries
+
+- `backend/` owns Express, the socket hub, the scheduler, scoring in `src/domain/`, request validation in `src/contracts/` and SQL in `src/database/`. Only the backend reads PostgreSQL settings.
+- `frontend/` owns the browser. `src/match.ts` describes the fields it consumes. The snapshot supplies both team lineups so strike changes and innings transitions work without importing the simulator. `src/feed.ts` and `src/recovery.ts` process server events locally.
+- Each TypeScript project has its own manifest, lockfile, tests, compiler settings and environment. No source imports cross the project boundary. Validate changes to the wire format with backend response tests and frontend recovery fixtures.
+- For [local development](plan.md#setup-and-smoke-checks), Vite forwards `/api` and `/ws` without changing the browser Host/Origin pair. The bundled deployment serves both on the same port.
 
 ## From one delivery to every phone
 
@@ -194,7 +199,7 @@ Sum settled points per user within the game. Break ties by correct picks descend
 
 ## HTTP API contract
 
-Mount Express routers under `/api`. Use middleware to parse JSON, enforce request size limits, validate inputs against shared contracts and check roles on protected routes. Register the error handler after the routers to return the [standard error response](#errors-and-retries).
+Mount Express routers under `/api`. Use middleware to parse JSON, enforce request size limits, validate inputs against backend contracts and check roles on protected routes. Register the error handler after the routers to return the [standard error response](#errors-and-retries).
 
 The routes below describe the planned public interface. Examples use fictional data. Use JSON bodies with `Content-Type: application/json`. Send credentials only in the `Authorization: Bearer <token>` header. Times are UTC. A match path parameter such as `:id` accepts `demo`.
 
@@ -286,7 +291,7 @@ Example standings after a completed over follow. A request without `cycle` reads
 
 | Request | Purpose |
 | --- | --- |
-| `GET /api/matches/:id/snapshot` | Consistent scorecard, recent deliveries, active game, previous result, prediction target and `lastSeq` |
+| `GET /api/matches/:id/snapshot` | Consistent scorecard, both batting orders in `lineups`, recent deliveries, active game, previous result, prediction target and `lastSeq` |
 | `GET /api/matches/:id/balls/:seq` | Refresh one historical delivery with its latest commentary |
 | `GET /api/matches/:id/chat` | Recent approved messages with stable IDs |
 | `GET /api/matches/:id/predictions/me` | Authenticated fan's picks, status and points |
@@ -536,21 +541,27 @@ Use semantic controls, keyboard-operable tabs, visible focus, labeled inputs, su
 
 ## Deployment and operations
 
-Deploy the client and API on one origin. Serve the React build as static assets and forward `/api/*` requests and `/ws` upgrades to the same long-running Node.js server. Run a separate worker with access to persistent PostgreSQL and the LLM provider. Keep the API awake between visits so `demo` continues without viewers.
+The root Dockerfile builds `frontend/` and `backend/` in isolated stages. Each runs `npm ci` against its own lockfile. The final `app` image copies the built Vite assets to `/backend/dist/web`, where Express serves them beside `/api` and `/ws`. Keep the API awake so `demo` runs without viewers. The optional development override instead runs separate source watchers and keeps the browser on Vite.
 
 Reserve database capacity for the match writer and separate concurrency limits for model calls. With one API process the dispatcher delivers directly to local rooms. Start with the [setup and smoke checks](plan.md#setup-and-smoke-checks).
 
 ### Configuration boundary
 
-The names below are proposed environment keys. Keep service credentials on the server. The browser can receive the public origin and the optional push subscription public key.
+Local settings live in `backend/.env` and `frontend/.env`. Copy the adjacent `.env.example` files for a clean checkout. Git and Docker build contexts exclude both real files. Keep all secrets on the server. Never expose database credentials through Vite.
 
-| Variable | Consumer | Purpose |
+| Variable | Location | Effect |
 | --- | --- | --- |
-| `DATABASE_URL` | API, worker and migrations | PostgreSQL connection |
-| `ALLOWED_ORIGIN` | API | Allowed browser origin for HTTP and upgrades |
-| `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` | API and worker | Provider adapter, model selection and credentials |
-| `REDIS_URL` | API in G1 | Cross-instance event publication |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Optional push service | Only the public key is shared for browser subscription |
+| `DATABASE_URL` | `backend/.env` | Native Node uses the dev database at `127.0.0.1:5433` by default. Compose sets the internal connection to `db:5432`. |
+| `PORT` | `backend/.env` | Native Node listens on 3100 by default. Compose fixes the container port at 3100. |
+| `ALLOWED_ORIGIN` | `backend/.env` | Optional exact browser origin for upgrades. With no override the hub checks the request host. |
+| `DEV_PORT` | `frontend/.env` | Native Vite dev server port, default 5173. |
+| `API_PROXY_TARGET` | `frontend/.env` | Native Vite dev and preview HTTP/socket target, default `http://127.0.0.1:3100`. The dev container uses `http://app:3100`. |
+
+Native Node scripts load the backend file when present. Vite reads proxy settings in `frontend/vite.config.ts`. Restart the affected server after changes. The bundled UI uses same-origin URLs and requires no embedded API target.
+
+Compose reads optional per-service env files at runtime. Explicit service settings take precedence for container networking. To change published ports supply `PORT` or `DEV_PORT` in the shell launching Compose. Set `POSTGRES_PASSWORD` there before initializing a new volume, using a URL-safe value. Changing it later does not rotate a stored database password.
+
+Future model, Redis and push credentials belong on the server. Reserve `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`, `REDIS_URL`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` for those milestones. Only the push public key is shared with the browser.
 
 Use deployment secrets for private values. Exclude session tokens, connection strings, provider keys and chat bodies from logs. Budget for [34,560 commentary jobs per day](#worker-recovery) plus retries and interactive requests at the proposed pace.
 

@@ -1,0 +1,44 @@
+# Use with compose.yaml for separate, live-reloading development servers.
+services:
+  db:
+    ports:
+      - "127.0.0.1:5433:5432"
+
+  app:
+    build:
+      target: backend
+    command: ["npm", "run", "dev"]
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./backend/src:/backend/src:ro
+      - ./backend/db:/backend/db:ro
+      - ./backend/tests:/backend/tests:ro
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    init: true
+    env_file:
+      - path: ./frontend/.env
+        required: false
+    environment:
+      API_PROXY_TARGET: http://app:3100
+      DEV_PORT: "5173"
+    ports:
+      - "127.0.0.1:${DEV_PORT:-5173}:5173"
+    volumes:
+      - ./frontend/src:/frontend/src:ro
+      - ./frontend/tests:/frontend/tests:ro
+      - ./frontend/index.html:/frontend/index.html:ro
+      - ./frontend/vite.config.ts:/frontend/vite.config.ts:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 10

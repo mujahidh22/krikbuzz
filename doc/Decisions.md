@@ -16,7 +16,7 @@ The user approved the [planned stack](Constraints.md) as a group. Ask before add
 
 ## 2026-12-25 · D004 · F001 build and persistence
 
-Use Node 24 in Docker, a single npm lockfile and TypeScript compilation for the workspace. This avoids a global Node install. Isolate PostgreSQL 18 on the Compose network so existing Windows databases stay untouched. Use the approved pg driver, parameterized queries and versioned SQL files to keep transaction boundaries visible. Node's test runner and fetch exercise the real server without a testing library.
+The initial build used Node 24 in Docker, a single npm lockfile and TypeScript compilation. D011 supersedes that lockfile layout. This avoids a global Node install. Isolate PostgreSQL 18 on the Compose network so existing Windows databases stay untouched. Use the approved pg driver, parameterized queries and versioned SQL files to keep transaction boundaries visible. Node's test runner and fetch exercise the real server without a testing library.
 
 ## 2026-12-25 · D005 · F002 deterministic scoring and history
 
@@ -32,7 +32,7 @@ Use the approved React DOM and Vite build alongside Express on one origin. Use a
 
 ## 2026-12-25 · D008 · Reconnect and closing scores
 
-For B001, replay via HTTP from the saved cursor before resubscribing. Retain the cursor on transient errors. Only a confirmed 400 discards it. For B002, show the previous finish separately so it cannot be misread as a ball of the new innings. Shared TypeScript functions let the browser and regression tests exercise the same reducer.
+For B001, replay via HTTP from the saved cursor before resubscribing. Retain the cursor on transient errors. Only a confirmed 400 discards it. For B002, show the previous finish separately so it cannot be misread as a ball of the new innings. The browser and its regression tests exercise the same reducer.
 
 ## 2026-12-25 · D009 · Git ownership
 
@@ -41,3 +41,15 @@ The sandbox's initial Git directory had a different owner from the user workspac
 ## 2026-12-25 · D010 · Deterministic recovery test
 
 Allow the hub's batch reader to be provided by a test. Pause it with ES2024 `Promise.withResolvers` on Node 24 after sequence 42, while real PostgreSQL writes and WebSocket frames continue. This forces the race without relying on machine timing. Production still uses the shared database range query.
+
+## 2026-12-26 · D011 · Independent npm projects
+
+F004 supersedes D004's single lockfile. Each project owns its manifest, lockfile, TypeScript configuration, tests and environment. Keep the root Docker build and Compose network to preserve the existing same-origin URL, live socket path and named database volume. Use Node's built-in environment loader and Vite's existing proxy support.
+
+## 2026-12-26 · D012 · Browser boundary
+
+The browser previously imported the simulator for the demo rosters. Return both lineups with the match snapshot so the client can render either innings without importing server code. Keep a typed client view of the JSON it consumes and test recovery with independent fixtures. This trades a small snapshot addition for independent installation and deployment.
+
+## 2026-12-26 · D013 · Separate development servers
+
+Node is absent from the host PATH. Provide an optional Compose override that runs both dev commands with source mounts. Bind the dev database only on loopback port 5433, leaving the native Windows service alone. Vite forwards HTTP and WebSocket requests with the original browser host. Keep a single bundled app for the default Compose workflow.

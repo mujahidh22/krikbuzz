@@ -14,8 +14,14 @@ services:
       timeout: 3s
       retries: 20
   app:
-    build: .
+    build:
+      context: .
+      target: app
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
+      PORT: "3100"
       DATABASE_URL: postgres://krikbuzz:${POSTGRES_PASSWORD:-krikbuzz_local_only}@db:5432/krikbuzz
     depends_on:
       db:

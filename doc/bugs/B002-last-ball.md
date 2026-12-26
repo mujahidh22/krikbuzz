@@ -4,6 +4,6 @@
 
 **Fix** — Preserve the closing delivery alongside the previous result and make its score distinct from the new game's opening score. Check a chase ending on a wide.
 
-**Regression** — `tests/recovery.test.ts` replays a winning wide twice. The new game has zero runs, the previous finish shows one run and the duplicate is ignored. The test passed.
+**Regression** — `frontend/tests/recovery.test.ts` replays a winning wide twice. The new game has zero runs, the previous finish shows one run and the duplicate is ignored. The test passed.
 
 **Closed** — The previous-game result now includes the last ball and its original score when that game is in the recent feed window.
