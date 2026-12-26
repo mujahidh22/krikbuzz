@@ -45,6 +45,15 @@ export function attachHub(server: Server, db: Pool, readRange = range) {
     }
   }
 
+  // Auxiliary events have their own identities and never advance the ball cursor.
+  function broadcast(matchId: string, event: object) {
+    const frame = JSON.stringify({ ...event, matchId })
+    for (const v of rooms.get(matchId) ?? []) {
+      if (v.socket.readyState !== WebSocket.OPEN) continue
+      try { send(v, v.cursor, frame) } catch { v.socket.terminate() }
+    }
+  }
+
   function publish(ball: Ball) {
     const frame = JSON.stringify(ball)
     for (const v of rooms.get(ball.matchId) ?? []) {
@@ -124,7 +133,7 @@ export function attachHub(server: Server, db: Pool, readRange = range) {
     }
   }, 15000)
   return {
-    publish,
+    publish, broadcast,
     close() {
       closing = true
       clearInterval(reconcile)

@@ -4,9 +4,15 @@ import type { Pool } from "pg"
 import { health, parseCursor } from "./contracts/index.ts"
 import { head, matches, range, snapshot } from "./database/matches.ts"
 
-export function createApp(db: Pool) {
+import { registerAuth } from "./auth.ts"
+import { Problem } from "./contracts/validation.ts"
+import type { Ball } from "./domain/cricket.ts"
+
+export function createApp(db: Pool, publish: (ball: Ball) => void = () => {}) {
   const app = express()
   app.disable("x-powered-by")
+  app.use(express.json({limit:"8kb"}))
+  registerAuth(app, db, publish)
   app.get("/api/health", (_req, res) => res.json(health))
   app.get("/api/matches", async (_req, res) => res.json({ matches: await matches(db) }))
   app.get("/api/matches/:id/snapshot", async (req, res) => {
@@ -38,7 +44,13 @@ export function createApp(db: Pool) {
   })
   const onError: express.ErrorRequestHandler = (error, _req, res, _next) => {
     if (res.headersSent) return res.destroy()
-    console.error("Request failed", error instanceof Error ? error.message : "unknown")
+    if (error instanceof Problem) {
+      if (error.retry) res.set("Retry-After",String(error.retry))
+      return res.status(error.status).json({error:{code:error.code,message:error.message}})
+    }
+    if (error?.status >= 400 && error.status < 500)
+      return res.status(error.status).json({error:{code:"BAD_REQUEST",message:"Invalid request body."}})
+    console.error("Request failed", error?.code ?? "unknown")
     res.status(503).json({ error: { code: "UNAVAILABLE", message: "Match temporarily unavailable" } })
   }
   app.use(express.static("dist/web"))

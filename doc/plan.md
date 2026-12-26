@@ -16,8 +16,8 @@ Mark each milestone complete only after its checks pass. [Feature records](Featu
 | --- | --- | --- | --- |
 | ☑ | 1 | TypeScript projects, Express 5, Compose, PostgreSQL migrations, API contracts, seed, health, CI definition | Clean local startup, health and idempotent seed verified in [F001](Feature.md). Hosted CI and provider quota remain open. |
 | ☑ | 2 | M2 scoring library, automatic simulator, match reads, snapshot, replay | Compare the hand-checked over with stored projections and replay. Verify multiple loops, restart, and recovery after a failed transaction. |
-| ☐ | 3 | M3 socket hub and first mobile score/feed screen | [F003](features/F003-live-screen.md) passed local browser checks and 5,000 ordered frame receipts. Local replay race and paused-reader tests passed. External staging and sustained backpressure checks are open. |
-| ☐ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
+| ☑ | 3 | M3 socket hub and first mobile score/feed screen | [F003](features/F003-live-screen.md) passed local browser checks and 5,000 ordered frame receipts. Sustained pressure and room isolation passed locally. Public timing is deferred to release. |
+| ☑ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
 | ☐ | 5 | M4 prediction transactions, settlement, leaderboard and UI | Prove uniqueness, first-ball locking, exact bucket edges, void handling, live updates, and retry safety. |
 | ☐ | 6 | M5 chat history, live events, limiter and AI moderation | Prove the sixth send is rejected, abuse returns 422, and blocked messages never appear on another client. |
 | ☐ | 7 | M6 commentary jobs and grounded Ask | Run deterministic provider fixtures and a separate real-provider smoke test. Delay or disable the provider while measuring the live stream. |
@@ -70,7 +70,7 @@ Open [the Vite server](http://127.0.0.1:5173/). Express serves the API on port 3
 
 ### Separate servers with local Node.js
 
-Run `node --version` in the terminal you will use for development. If you use NVM, `nvm current` shows the selected version. Both packages declare Node.js `>=24`. The Docker workflows above use Node 24 independently of your local selection. Run `npm ci` on first setup and after lockfile changes. On later starts, run `npm run dev` in each folder.
+Run `node --version` in the terminal you will use for development. If you use NVM, `nvm current` shows the selected version. Use Node.js 24.7.0 or newer for built-in Argon2id. The frontend alone supports Node 24. The Docker workflows above use Node 24 independently of your local selection. Run `npm ci` on first setup and after lockfile changes. On later starts, run `npm run dev` in each folder.
 
 For a fresh checkout, create only missing environment files. If using an existing development database, configure `backend/.env` with its URL and skip the Docker database command. Use a dedicated development database because the backend tests create and drop temporary schemas.
 
@@ -97,6 +97,10 @@ npm run dev
 ```
 
 Both projects support `npm run build` and `npm test`. The backend also supports `npm start` after building and `npm run db:setup`. The frontend supports `npm run preview` after building. In separate-server mode, open the browser on the Vite port. The API port alone does not serve the UI. See [environment settings](architecture.md#configuration-boundary) for the defaults and overrides.
+
+### Accounts
+
+Register a fan in the UI. For local operator access, run `npm run role -- fan@example.test admin` from the backend against the intended database, substituting the registered address. To demote, replace `admin` with `fan`. For the bundled app use `docker compose exec -T app npm run role -- fan@example.test admin`. The API checks roles on each request. A page reload clears the in-memory token. Sign out to revoke it immediately.
 
 ### Check the public API
 

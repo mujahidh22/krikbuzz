@@ -96,3 +96,42 @@ test("commits during a paused replay arrive in order while a slow fan is isolate
   assert.deepEqual(received, [42,43,44,45,46,47,48])
   assert.equal(slow.isPaused, true)
 })
+
+test("a stalled reader exceeds the queue limit without stalling another viewer or leaking rooms",
+  { timeout: 20000 }, async t => {
+    const db = await isolatedDatabase(t)
+    await db.query("INSERT INTO matches(id,teams) SELECT 'second',teams FROM matches WHERE id='demo'")
+    const server = createServer()
+    const hub = attachHub(server, db)
+    t.after(() => { hub.close(); server.close() })
+    server.listen(0, "127.0.0.1")
+    await once(server,"listening")
+    const addr = server.address()
+    assert(addr && typeof addr !== "string")
+    const base = "ws://127.0.0.1:" + addr.port + "/ws?since=0&matchId="
+    const slow = new WebSocket(base+"demo")
+    const active = new WebSocket(base+"demo")
+    const other = new WebSocket(base+"second")
+    const clients = [slow, active, other]
+    t.after(() => clients.forEach(s => s.terminate()))
+    await Promise.all(clients.map(s => once(s,"open")))
+    const isolated: string[] = []
+    other.on("message", data => isolated.push(data.toString()))
+    slow.pause()
+    const closed = once(slow,"close")
+    const chunk = "x".repeat(64 * 1024)
+    for (let i=0; i<320; i++) {
+      const next = once(active,"message")
+      hub.broadcast("demo", {type:"test", chunk})
+      await next
+    }
+    slow.resume()
+    await closed
+    const received = once(active,"message")
+    const ball = await tick(db)
+    assert(ball)
+    hub.publish(ball)
+    assert.equal(JSON.parse((await received)[0].toString()).seq,1)
+    assert.deepEqual(isolated,[])
+    assert.equal(other.readyState, WebSocket.OPEN)
+  })

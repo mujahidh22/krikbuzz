@@ -20,3 +20,4 @@ Create a new `doc/features/FNNN-short-title.md` for each later feature. Link it 
 - [F002 · Live demo and replay](features/F002-live-match.md)
 - [F003 · Live screen and recovery](features/F003-live-screen.md)
 - [F004 · Independent backend and frontend](features/F004-project-split.md)
+- [F005 · Accounts and admin simulation](features/F005-auth.md)

@@ -57,3 +57,7 @@ The sandbox shell could not resolve the user's NVM-managed Node installation dur
 ## 2026-12-26 · D014 · Local development on Windows
 
 Use the user's NVM-selected Node for local builds and tests. Run `npm ci` in each project to reproduce its locked dependency tree. Keep the Node 24 minimum and container images unchanged. When the bundled demo is running, use a disposable PostgreSQL instance for integration tests to avoid restarting the demo database or touching the Windows service.
+
+## 2026-12-26 · D015 · Server-side sessions
+
+Use Node's asynchronous Argon2id with a fresh salt and a versioned hash format. Raise the backend minimum to 24.7.0 for this API. Store SHA-256 digests of random bearer tokens for seven days. Resolve the role on each request so revocations and role changes apply immediately. Keep tokens in React memory to avoid persistent browser storage. Reload requires signing in again.

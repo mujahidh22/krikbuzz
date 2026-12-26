@@ -92,3 +92,26 @@ button:focus-visible {outline:3px solid #5284ff;outline-offset:2px}
   .deliveries {gap:8px;margin-top:11px}
   .connection {font-size:12px;padding:5px 9px}
 }
+
+.actions {display:flex;gap:12px;align-items:center}
+.account {color:white;background:#172d55;max-width:136px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.account:hover {background:#244779}
+dialog {border:0;border-radius:20px;padding:24px;width:min(400px,94vw);color:inherit;overflow-wrap:anywhere}
+dialog::backdrop {background:#0a193f8c}
+form {display:grid;gap:14px;margin-top:16px}
+label {font-size:14px;font-weight:600}
+input,textarea {font:inherit;font-weight:400;font-size:16px;color:inherit;display:block;width:100%;min-width:0;border-radius:10px;border:1px solid #aab7cd;background:white;padding:12px;margin-top:6px}
+:focus-visible {outline:3px solid #2464db;outline-offset:2px}
+.primary {background:#215dc9;color:white}
+.primary:hover {background:#194ea8}
+button:disabled {opacity:.62;cursor:default}
+.error {color:#ad1b33;font-size:14px}
+@media(max-width:490px){
+  .actions {gap:5px}
+  .account {max-width:74px}
+  .brand {font-size:19px;gap:4px}
+  .brand i {width:23px;height:23px}
+  .brand i:after {left:8px}
+  .connection {font-size:11px;padding:5px 7px;gap:5px}
+}
+@media(max-width:380px){.brand em {display:none}}

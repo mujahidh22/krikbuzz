@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.7.0"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/main.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/src/main.js",
+    "role": "node --env-file-if-exists=.env src/database/admin.ts",
     "db:setup": "node --env-file-if-exists=.env src/database/setup.ts",
     "test": "node --env-file-if-exists=.env --test \"tests/*.test.ts\"",
     "test:live": "node --env-file-if-exists=.env tests/live.mjs"

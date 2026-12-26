@@ -6,8 +6,9 @@ import { createApp } from "./app.ts"
 
 const pool = connect()
 await initialize(pool)
-const server = createServer(createApp(pool))
+const server = createServer()
 const hub = attachHub(server, pool)
+server.on("request", createApp(pool, hub.publish))
 const port = Number(process.env.PORT ?? 3100)
 server.listen(port, () => console.log("Krikbuzz listening on port", port))
 const stopScheduler = startScheduler(pool, hub.publish)

@@ -16,3 +16,5 @@
 **F004 baseline** — `7a7e24b`. If dev mode is active, stop it with `docker compose -f compose.yaml -f compose.dev.yaml down` before reverting. Preserve both local env files privately. Revert the split commit as a unit, including the manifests, lockfiles, source trees, Compose files, Dockerfile and CI. Run `docker compose up --build --wait`. Keep `krikbuzz_match-data`. No schema rollback is required. Verify health, replay from a saved cursor, the score screen and `/ws`. The previous client did not need the additive `lineups` field.
 
 **Local install** — The Windows install used the unchanged lockfiles from `c96c1ab`. To recover a broken install, stop the affected dev server and run `npm ci` and `npm run build` in that folder. Rerun `npm test` with the development database available for backend tests. Leave the local environment files and demo data in place.
+
+**F005 and socket checks** — Baseline `8afdbbc`. Restore both projects together, retain migration 003 and invalidate compromised sessions if needed. Verify the public snapshot, live cursor and recovery. Stop using the operator command while the older API runs.

@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { Account } from "./Account"
+import type { Session } from "./api"
 import type { Ball, Snapshot } from "./match"
 import { previousFinish } from "./feed"
 import { useMatch } from "./useMatch"
@@ -85,10 +87,17 @@ function Feed({m}: {m: Snapshot}) {
 }
 function App() {
   const {match, status} = useMatch()
+  const [session,setSession] = useState<Session>()
+  useEffect(()=>{
+    const clear = () => setSession(undefined)
+    window.addEventListener("session-expired",clear)
+    return ()=>window.removeEventListener("session-expired",clear)
+  },[])
   return <>
     <header><div className="wrap row">
       <div className="brand"><i/>Krikbuzz <em>Live</em></div>
-      <span role="status" className={"connection "+status}>{status}</span>
+      <div className="actions"><span role="status" className={"connection "+status}>{status}</span>
+        <Account session={session} change={setSession}/></div>
     </div></header>
     <main className="wrap">
       {match ? <>

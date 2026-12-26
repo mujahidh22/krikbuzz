@@ -30,3 +30,7 @@
 3. Express or the Vite dev server serves the UI. `frontend/src/main.tsx` mounts `App`. `useMatch()` in `useMatch.ts` fetches the snapshot, opens `/ws`, then reduces each contiguous ball. `Scoreboard` and `Feed` render from the same state.
 4. `useMatch()` calls `synchronize()` from `frontend/src/recovery.ts` on startup and reconnect. It gets HTTP replay for a saved cursor and a fresh snapshot on an invalid one. `frontend/src/feed.ts` applies live and recovered balls through `applyBall()`. `previousFinish()` keeps the winning ball separate from the new innings.
 5. `backend/tests/hub.test.ts` covers a rejected cursor, duplicate publication, missed notifications and two concurrent sockets during a deliberately paused replay. `frontend/tests/recovery.test.ts` covers HTTP repair and rollover. `backend/tests/live.mjs` exercises an already running app, outside the isolated integration suite.
+
+## Accounts and manual deliveries
+
+`Account.tsx` calls `api.ts`. Express in `app.ts` parses bounded JSON and delegates to `auth.ts`. `database/accounts.ts` derives a password hash off the event loop and writes the account and session in a transaction. `authorize` checks the token digest, expiry and current role. `database/admin.ts` changes roles via the operator CLI. Only an authorized simulation bypasses the due-time test in `tick`. The normal row lock, scoring, commit and hub paths still apply.

@@ -36,10 +36,10 @@ export async function snapshot(db: Pool, id: string) {
   return { ...current, lineups, balls: await range(db, id, Math.max(0, current.lastSeq - 80), current.lastSeq) }
 }
 
-export function tick(db: Pool, pick: (s: State) => Outcome = simulate) {
+export function tick(db: Pool, pick: (s: State) => Outcome = simulate, manualId?: string) {
   return transaction(db, async client => {
     const row = (await client.query<MatchRow>(
-      "SELECT * FROM matches WHERE id=$1 AND next_tick_at <= clock_timestamp() FOR UPDATE", [demo.id]
+      "SELECT * FROM matches WHERE id=$1 AND ($2 OR next_tick_at <= clock_timestamp()) FOR UPDATE", [manualId ?? demo.id, manualId !== undefined]
     )).rows[0]
     if (!row) return
     const state = row.state ?? opening()
