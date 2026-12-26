@@ -115,3 +115,23 @@ button:disabled {opacity:.62;cursor:default}
   .connection {font-size:11px;padding:5px 7px;gap:5px}
 }
 @media(max-width:380px){.brand em {display:none}}
+
+.centre nav,.choices {display:flex;gap:6px}
+.centre nav {padding:8px;border-bottom:1px solid #e1e7ef}
+.centre nav button,.choices button {flex:1;min-height:44px;border-radius:12px;font-size:14px}
+.centre nav button:not([aria-pressed=true]) {background:transparent}
+.centre nav button:hover:not([aria-pressed=true]) {background:#eaf0fb}
+.choices {margin:14px 0}
+.choices button {font-size:18px;color:#194ea8;background:#e8f0ff}
+.choices button[aria-pressed=true] {color:white;background:#215dc9;opacity:1}
+.activity {padding:22px 25px 28px;overflow-wrap:anywhere}
+.activity h2 {font-size:22px;letter-spacing:-.5px}
+.activity h3 {margin:22px 0 12px}
+.hint {font-size:14px;color:#566581;margin-top:8px}
+.entry {border-top:1px solid #e5eaf3;padding:12px 0;gap:8px;font-size:14px}
+.entry b {white-space:nowrap}
+@media(max-width:490px){
+  .activity {padding:18px 15px}
+  .activity h2 {font-size:19px}
+  .centre nav button {padding-inline:4px;font-size:13px}
+}

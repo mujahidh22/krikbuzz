@@ -34,3 +34,7 @@
 ## Accounts and manual deliveries
 
 `Account.tsx` calls `api.ts`. Express in `app.ts` parses bounded JSON and delegates to `auth.ts`. `database/accounts.ts` derives a password hash off the event loop and writes the account and session in a transaction. `authorize` checks the token digest, expiry and current role. `database/admin.ts` changes roles via the operator CLI. Only an authorized simulation bypasses the due-time test in `tick`. The normal row lock, scoring, commit and hub paths still apply.
+
+## Prediction settlement
+
+`Predictions.tsx` submits a target to `predictions.ts`. `database/predictions.ts` validates eligibility after acquiring the lock. `tick` enqueues standings on over completion or transition. `database/events.ts` reads the committed closing sequence, builds the standings through that sequence and broadcasts via `hub.ts`. `useMatch` merges by closing sequence and reloads personal picks after reconnect.

@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client"
 import { useEffect, useState } from "react"
+import { Predictions } from "./Predictions"
 import { Account } from "./Account"
 import type { Session } from "./api"
 import type { Ball, Snapshot } from "./match"
@@ -68,7 +69,7 @@ function Feed({m}: {m: Snapshot}) {
   const [limit, setLimit] = useState(10)
   const list = m.balls.filter(b => b.cycle === m.cycle &&
     (filter === "All balls" || (filter === "Wickets" ? b.wicket : b.batRuns >= 4))).reverse()
-  return <section className="panel feed">
+  return <section className="feed">
     <h2>Ball by ball</h2>
     <div className="filters">{["All balls","Boundaries","Wickets"].map(value =>
       <button key={value} aria-pressed={value===filter} onClick={()=>{setFilter(value); setLimit(10)}}>{value}</button>
@@ -86,7 +87,8 @@ function Feed({m}: {m: Snapshot}) {
   </section>
 }
 function App() {
-  const {match, status} = useMatch()
+  const {match, status, board, revision} = useMatch()
+  const [view,setView] = useState("Feed")
   const [session,setSession] = useState<Session>()
   useEffect(()=>{
     const clear = () => setSession(undefined)
@@ -103,7 +105,16 @@ function App() {
       {match ? <>
         <div className="eyebrow">Demo match <span>·</span> Game {match.cycle} <span>·</span> 5 overs</div>
         <h1>{match.teams[0]} <span>vs</span> {match.teams[1]}</h1>
-        <div className="grid"><Scoreboard m={match}/><Feed m={match}/></div>
+        <div className="grid">
+          <Scoreboard m={match}/>
+          <div className="panel centre">
+            <nav aria-label="Match views">{["Feed","Predict"].map(item=>
+              <button key={item} aria-pressed={view===item} onClick={()=>setView(item)}>{item}</button>)}</nav>
+            <div hidden={view!=="Feed"}><Feed m={match}/></div>
+            {view==="Predict" && <Predictions key={match.cycle+"-"+session?.user.id} m={match}
+              session={session} connected={status==="Live"} board={board} revision={revision}/>}
+          </div>
+        </div>
       </> : <p className="panel empty">{status === "Connecting" ? "Loading the match…" : "Match unavailable. Retrying…"}</p>}
     </main>
   </>

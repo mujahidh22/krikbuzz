@@ -18,3 +18,5 @@
 **Local install** — The Windows install used the unchanged lockfiles from `c96c1ab`. To recover a broken install, stop the affected dev server and run `npm ci` and `npm run build` in that folder. Rerun `npm test` with the development database available for backend tests. Leave the local environment files and demo data in place.
 
 **F005 and socket checks** — Baseline `8afdbbc`. Restore both projects together, retain migration 003 and invalidate compromised sessions if needed. Verify the public snapshot, live cursor and recovery. Stop using the operator command while the older API runs.
+
+**F006** — Baseline `5adfbf8`. Restore the pre-prediction API and client together. Retain migration 004 and all picks. Recheck admin simulation, sockets and history before resuming.

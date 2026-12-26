@@ -61,3 +61,7 @@ Use the user's NVM-selected Node for local builds and tests. Run `npm ci` in eac
 ## 2026-12-26 · D015 · Server-side sessions
 
 Use Node's asynchronous Argon2id with a fresh salt and a versioned hash format. Raise the backend minimum to 24.7.0 for this API. Store SHA-256 digests of random bearer tokens for seven days. Resolve the role on each request so revocations and role changes apply immediately. Keep tokens in React memory to avoid persistent browser storage. Reload requires signing in again.
+
+## 2026-12-26 · D016 · Prediction settlement
+
+Lock the match for shared reads before inserting picks. Use the immutable final ball of each over as its result. Derive scores on demand so retries cannot credit points twice. The single server uses a small transactional outbox for room updates. Standings cost grows with participating fans.

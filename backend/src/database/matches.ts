@@ -1,6 +1,7 @@
 import type { Pool } from "pg"
 import { demo } from "../contracts/index.ts"
 import { deliver, lineups, opening, predictionTarget, simulate, type Ball, type State, type Outcome } from "../domain/cricket.ts"
+import { enqueue } from "./events.ts"
 import { transaction } from "./index.ts"
 
 type MatchRow = { id: string; teams: string[]; last_seq: string; state: State | null }
@@ -52,6 +53,8 @@ export function tick(db: Pool, pick: (s: State) => Outcome = simulate, manualId?
     await client.query(
       "UPDATE matches SET state=$1, last_seq=$2, next_tick_at=clock_timestamp()+interval '2.5 seconds' WHERE id=$3",
       [next, seq, row.id])
+    if (ball.overDone || ball.transition)
+      await enqueue(client,row.id,{type:"leaderboard",cycle:ball.cycle,closingSeq:seq})
     return ball
   })
 }

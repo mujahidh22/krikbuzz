@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react"
 import type { Ball, Snapshot } from "./match"
 
+import type { Board } from "./Predictions"
 import { applyBall } from "./feed"
 import { synchronize } from "./recovery"
 
 export function useMatch() {
   const [match, setMatch] = useState<Snapshot>()
+  const [board,setBoard] = useState<Board>()
+  const [revision,setRevision] = useState(0)
   const [status, setStatus] = useState("Connecting")
   useEffect(() => {
     let current: Snapshot | undefined
@@ -34,13 +37,18 @@ export function useMatch() {
         ws = client
         client.onopen = () => {
           if (client !== ws || stopped) return
+          setRevision(n=>n+1)
           setStatus("Syncing")
           lastSeen = Date.now()
         }
         client.onmessage = ({ data }) => {
           if (!current || stopped || client !== ws) return
           try {
-            const ball = JSON.parse(data) as Ball
+            const ball = JSON.parse(data) as Ball | (Board & {type:"leaderboard"})
+            if (ball.type==="leaderboard") {
+              setBoard(old=>old && old.closingSeq>=ball.closingSeq ? old : ball)
+              return
+            }
             if (ball.type !== "ball") return
             current = applyBall(current, ball)
             lastSeen = Date.now()
@@ -69,5 +77,5 @@ export function useMatch() {
       ws?.close()
     }
   }, [])
-  return { match, status }
+  return { match, status, board, revision }
 }

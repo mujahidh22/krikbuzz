@@ -1,3 +1,4 @@
+import { startDispatch } from "./database/events.ts"
 import { attachHub } from "./hub.ts"
 import { startScheduler } from "./scheduler.ts"
 import { createServer } from "node:http"
@@ -11,9 +12,11 @@ const hub = attachHub(server, pool)
 server.on("request", createApp(pool, hub.publish))
 const port = Number(process.env.PORT ?? 3100)
 server.listen(port, () => console.log("Krikbuzz listening on port", port))
+const stopDispatch = startDispatch(pool,hub.broadcast)
 const stopScheduler = startScheduler(pool, hub.publish)
 const stop = () => {
   stopScheduler()
+  stopDispatch()
   hub.close()
   server.close(() => void pool.end())
 }
