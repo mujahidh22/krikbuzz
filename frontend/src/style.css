@@ -135,3 +135,7 @@ button:disabled {opacity:.62;cursor:default}
   .activity h2 {font-size:19px}
   .centre nav button {padding-inline:4px;font-size:13px}
 }
+textarea {resize:vertical}
+.entry .row {gap:12px;margin-bottom:4px}
+.entry .row b {white-space:normal}
+time {white-space:nowrap;font-size:12px;color:#526380}

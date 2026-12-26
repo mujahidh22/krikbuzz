@@ -19,7 +19,7 @@ Mark each milestone complete only after its checks pass. [Feature records](Featu
 | ☑ | 3 | M3 socket hub and first mobile score/feed screen | [F003](features/F003-live-screen.md) passed local browser checks and 5,000 ordered frame receipts. Sustained pressure and room isolation passed locally. Public timing is deferred to release. |
 | ☑ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
 | ☑ | 5 | M4 prediction transactions, settlement, leaderboard and UI | Prove uniqueness, first-ball locking, exact bucket edges, void handling, live updates, and retry safety. |
-| ☐ | 6 | M5 chat history, live events, limiter and AI moderation | Prove the sixth send is rejected, abuse returns 422, and blocked messages never appear on another client. |
+| ☐ | 6 | M5 chat history, live events, limiter and AI moderation | [F007](features/F007-chat.md) passed local fixture checks. Real-provider testing remains open. |
 | ☐ | 7 | M6 commentary jobs and grounded Ask | Run deterministic provider fixtures and a separate real-provider smoke test. Delay or disable the provider while measuring the live stream. |
 | ☐ | 8 | M7 responsive UX, accessibility and recovery | Complete a full game on phone and desktop. Test keyboard, screen reader, offline transition, empty and error states. |
 | ☐ | 9 | Mandatory release and walkthrough | Run every contract test and the integrated latency test on the live URL. Save a reproducible baseline and a known-good revision before optional work. |
@@ -101,6 +101,10 @@ Both projects support `npm run build` and `npm test`. The backend also supports 
 ### Accounts
 
 Register a fan in the UI. For local operator access, run `npm run role -- fan@example.test admin` from the backend against the intended database, substituting the registered address. To demote, replace `admin` with `fan`. For the bundled app use `docker compose exec -T app npm run role -- fan@example.test admin`. The API checks roles on each request. A page reload clears the in-memory token. Sign out to revoke it immediately.
+
+### Model configuration
+
+Set `LLM_BASE_URL` (including the provider's version path), `LLM_MODEL` and `LLM_API_KEY` in `backend/.env`. The adapter adds `/chat/completions`. Use HTTPS for remote endpoints. Loopback servers can omit the key. Restart the backend after changes. Chat stays read-only until a moderation provider is configured. Never put credentials in the frontend or commit them.
 
 ### Check the public API
 

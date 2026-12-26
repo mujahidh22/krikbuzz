@@ -2,15 +2,16 @@ import { createServer } from "node:http"
 import type { TestContext } from "node:test"
 import { once } from "node:events"
 import assert from "node:assert/strict"
+import type { Model } from "../src/model.ts"
 import { createApp } from "../src/app.ts"
 import { attachHub } from "../src/hub.ts"
 import { isolatedDatabase } from "./fixture.ts"
 
-export async function fixture(t: TestContext) {
+export async function fixture(t: TestContext, model?: Model) {
   const db = await isolatedDatabase(t)
   const server = createServer()
   const hub = attachHub(server, db)
-  server.on("request", createApp(db,hub.publish))
+  server.on("request", createApp(db,hub.publish,model))
   t.after(() => { hub.close(); server.close() })
   server.listen(0,"127.0.0.1")
   await once(server,"listening")

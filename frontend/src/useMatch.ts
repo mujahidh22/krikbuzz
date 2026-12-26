@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react"
 import type { Ball, Snapshot } from "./match"
 
+import { mergeMessages, type Message } from "./Chat"
 import type { Board } from "./Predictions"
 import { applyBall } from "./feed"
 import { synchronize } from "./recovery"
 
 export function useMatch() {
   const [match, setMatch] = useState<Snapshot>()
+  const [messages,setMessages] = useState<Message[]>([])
   const [board,setBoard] = useState<Board>()
   const [revision,setRevision] = useState(0)
   const [status, setStatus] = useState("Connecting")
@@ -44,7 +46,11 @@ export function useMatch() {
         client.onmessage = ({ data }) => {
           if (!current || stopped || client !== ws) return
           try {
-            const ball = JSON.parse(data) as Ball | (Board & {type:"leaderboard"})
+            const ball = JSON.parse(data) as Ball | {type:"chat";message:Message} | (Board & {type:"leaderboard"})
+            if (ball.type==="chat") {
+              setMessages(old=>mergeMessages(old,[ball.message]))
+              return
+            }
             if (ball.type==="leaderboard") {
               setBoard(old=>old && old.closingSeq>=ball.closingSeq ? old : ball)
               return
@@ -77,5 +83,5 @@ export function useMatch() {
       ws?.close()
     }
   }, [])
-  return { match, status, board, revision }
+  return { match, status, board, revision, messages }
 }

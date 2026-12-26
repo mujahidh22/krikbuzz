@@ -20,3 +20,5 @@
 **F005 and socket checks** — Baseline `8afdbbc`. Restore both projects together, retain migration 003 and invalidate compromised sessions if needed. Verify the public snapshot, live cursor and recovery. Stop using the operator command while the older API runs.
 
 **F006** — Baseline `5adfbf8`. Restore the pre-prediction API and client together. Retain migration 004 and all picks. Recheck admin simulation, sockets and history before resuming.
+
+**F007** — Baseline `b9815cc`. Restore the prior code, keep migration 005 and chat rows. Verify no new messages are being admitted and the live match still advances.

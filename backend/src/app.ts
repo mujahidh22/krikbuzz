@@ -4,17 +4,20 @@ import type { Pool } from "pg"
 import { health, parseCursor } from "./contracts/index.ts"
 import { head, matches, range, snapshot } from "./database/matches.ts"
 
+import { registerChat } from "./chat.ts"
+import type { Model } from "./model.ts"
 import { registerPredictions } from "./predictions.ts"
 import { registerAuth } from "./auth.ts"
 import { Problem } from "./contracts/validation.ts"
 import type { Ball } from "./domain/cricket.ts"
 
-export function createApp(db: Pool, publish: (ball: Ball) => void = () => {}) {
+export function createApp(db: Pool, publish: (ball: Ball) => void = () => {}, model?: Model) {
   const app = express()
   app.disable("x-powered-by")
   app.use(express.json({limit:"8kb"}))
   registerAuth(app, db, publish)
   registerPredictions(app,db)
+  registerChat(app,db,model)
   app.get("/api/health", (_req, res) => res.json(health))
   app.get("/api/matches", async (_req, res) => res.json({ matches: await matches(db) }))
   app.get("/api/matches/:id/snapshot", async (req, res) => {

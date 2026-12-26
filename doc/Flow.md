@@ -38,3 +38,7 @@
 ## Prediction settlement
 
 `Predictions.tsx` submits a target to `predictions.ts`. `database/predictions.ts` validates eligibility after acquiring the lock. `tick` enqueues standings on over completion or transition. `database/events.ts` reads the committed closing sequence, builds the standings through that sequence and broadcasts via `hub.ts`. `useMatch` merges by closing sequence and reloads personal picks after reconnect.
+
+## Moderated chat
+
+`Chat.tsx` merges GET history, HTTP echo and socket events by message ID. `chat.ts` authorizes the user, calls `database/chat.ts` to reserve a slot and applies explicit rules before `model.ts` requests moderation. Only ALLOW leads to `saveMessage`, which stores the message and event together.

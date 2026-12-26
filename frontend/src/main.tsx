@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client"
 import { useEffect, useState } from "react"
+import { Chat } from "./Chat"
 import { Predictions } from "./Predictions"
 import { Account } from "./Account"
 import type { Session } from "./api"
@@ -87,7 +88,7 @@ function Feed({m}: {m: Snapshot}) {
   </section>
 }
 function App() {
-  const {match, status, board, revision} = useMatch()
+  const {match, status, board, revision, messages} = useMatch()
   const [view,setView] = useState("Feed")
   const [session,setSession] = useState<Session>()
   useEffect(()=>{
@@ -108,9 +109,12 @@ function App() {
         <div className="grid">
           <Scoreboard m={match}/>
           <div className="panel centre">
-            <nav aria-label="Match views">{["Feed","Predict"].map(item=>
+            <nav aria-label="Match views">{["Feed","Predict","Chat"].map(item=>
               <button key={item} aria-pressed={view===item} onClick={()=>setView(item)}>{item}</button>)}</nav>
             <div hidden={view!=="Feed"}><Feed m={match}/></div>
+            <div hidden={view!=="Chat"}>
+              <Chat messages={messages} session={session} revision={revision} visible={view==="Chat"} connected={status==="Live"}/>
+            </div>
             {view==="Predict" && <Predictions key={match.cycle+"-"+session?.user.id} m={match}
               session={session} connected={status==="Live"} board={board} revision={revision}/>}
           </div>

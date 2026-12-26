@@ -65,3 +65,7 @@ Use Node's asynchronous Argon2id with a fresh salt and a versioned hash format. 
 ## 2026-12-26 · D016 · Prediction settlement
 
 Lock the match for shared reads before inserting picks. Use the immutable final ball of each over as its result. Derive scores on demand so retries cannot credit points twice. The single server uses a small transactional outbox for room updates. Standings cost grows with participating fans.
+
+## 2026-12-26 · D017 · Moderated chat
+
+Use built-in fetch for an OpenAI-compatible endpoint. Supply secrets only in the backend. Serialize rolling admission under a user lock, then release the transaction before moderation. The room is read-only when no provider is configured. Reject ambiguous responses. Attempts count even on rejection.

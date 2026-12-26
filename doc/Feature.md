@@ -22,3 +22,4 @@ Create a new `doc/features/FNNN-short-title.md` for each later feature. Link it 
 - [F004 · Independent backend and frontend](features/F004-project-split.md)
 - [F005 · Accounts and admin simulation](features/F005-auth.md)
 - [F006 · Predictions and standings](features/F006-predictions.md)
+- [F007 · Moderated chat](features/F007-chat.md)
