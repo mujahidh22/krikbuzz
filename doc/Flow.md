@@ -5,7 +5,7 @@
 ## Build and development paths
 
 - Combined mode builds `frontend/` with Vite, compiles `backend/` with TypeScript and copies only the frontend's built assets to `/backend/dist/web` in the final image. Express serves that folder on port 3100.
-- Separate mode runs `npm run dev` in both projects. Node 24 watches `backend/src/main.ts`. Vite reads `frontend/vite.config.ts` and forwards `/api` and `/ws` to the backend. The browser keeps using the Vite origin. Compose uses the service hostname `app` while local Node uses loopback.
+- Separate mode runs `npm run dev` in both projects. The selected local Node version (24 or newer) or the Node 24 container watches `backend/src/main.ts`. Vite reads `frontend/vite.config.ts` and forwards `/api` and `/ws` to the backend. The browser keeps using the Vite origin. Compose uses the service hostname `app` while local Node uses loopback.
 - The local Node backend loads `backend/.env` before opening the pool. Vite reads `frontend/.env` for the dev port and proxy target. Docker excludes these files from image layers and supplies runtime settings through Compose.
 
 ## Startup and health

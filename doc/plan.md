@@ -68,7 +68,9 @@ docker compose -f compose.yaml -f compose.dev.yaml exec -T app npm test
 
 Open [the Vite server](http://127.0.0.1:5173/). Express serves the API on port 3100. Vite proxies `/api` and `/ws` to `app:3100`. Both containers mount the source folders. Rebuild after changing packages. Stop with `docker compose -f compose.yaml -f compose.dev.yaml down` before switching to the combined app.
 
-### Separate servers with local Node 24
+### Separate servers with local Node.js
+
+Run `node --version` in the terminal you will use for development. If you use NVM, `nvm current` shows the selected version. Both packages declare Node.js `>=24`. The Docker workflows above use Node 24 independently of your local selection. Run `npm ci` on first setup and after lockfile changes. On later starts, run `npm run dev` in each folder.
 
 For a fresh checkout, create only missing environment files. If using an existing development database, configure `backend/.env` with its URL and skip the Docker database command. Use a dedicated development database because the backend tests create and drop temporary schemas.
 

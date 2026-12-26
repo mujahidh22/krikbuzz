@@ -52,4 +52,8 @@ The browser previously imported the simulator for the demo rosters. Return both 
 
 ## 2026-12-26 · D013 · Separate development servers
 
-Node is absent from the host PATH. Provide an optional Compose override that runs both dev commands with source mounts. Bind the dev database only on loopback port 5433, leaving the native Windows service alone. Vite forwards HTTP and WebSocket requests with the original browser host. Keep a single bundled app for the default Compose workflow.
+The sandbox shell could not resolve the user's NVM-managed Node installation during F004. Provide an optional Compose override that runs both dev commands with source mounts and a consistent Node 24 runtime. Bind the dev database only on loopback port 5433, leaving the native Windows service alone. Vite forwards HTTP and WebSocket requests with the original browser host. Keep a single bundled app for the default Compose workflow.
+
+## 2026-12-26 · D014 · Local development on Windows
+
+Use the user's NVM-selected Node for local builds and tests. Run `npm ci` in each project to reproduce its locked dependency tree. Keep the Node 24 minimum and container images unchanged. When the bundled demo is running, use a disposable PostgreSQL instance for integration tests to avoid restarting the demo database or touching the Windows service.
