@@ -38,3 +38,5 @@ If only the worker needs rollback, serve the previous working shell with a chang
 **B006** — Baseline `223051a`. If the two-second cadence causes a resource regression, restore just the schedule interval in `backend/src/database/matches.ts` and restart. Rerun both timed harnesses. Recheck the three-second maximum under load before accepting a release.
 
 **B007** — To undo the test lifecycle change, restore `backend/tests/fixture.ts`, `http.ts`, `assistant.test.ts` and `hub.test.ts` from `223051a` together. Rerun the PostgreSQL suite and inspect logs during shutdown. No production schema or runtime is affected.
+
+**F016** — Revert the README and its documentation references to the `5288808` baseline. Check relative links and keep both tracked `.env.example` files and private `.env` files intact. The documentation adds no application code or persistent accounts. If you promoted an operator while following the walkthrough, use the same role command with `fan` to restore access.

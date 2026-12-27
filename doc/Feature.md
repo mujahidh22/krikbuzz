@@ -31,3 +31,4 @@ Create a new `doc/features/FNNN-short-title.md` for each later feature. Link it 
 - [F013 · Voice and accessibility](features/F013-voice.md)
 - [F014 · Wicket notifications](features/F014-wickets.md)
 - [F015 · Free Render release](features/F015-render.md)
+- [F016 · Project README and test logins](features/F016-readme.md)

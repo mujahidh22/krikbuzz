@@ -109,3 +109,7 @@ A [3,335 ms gap](bugs/B006-simulator-gap.md) justified a two-second writer inter
 ## 2026-12-27 · D027 · Test lifecycle
 
 The database fixture now runs registered dependent cleanup in reverse order before closing its PostgreSQL pool. This preserves useful error logging during operation and fixes [B007](bugs/B007-fixture-shutdown.md) without changing the production shutdown path.
+
+## 2026-12-27 · D028 · Reviewer setup and test access
+
+Keep the [README](../README.md) at the repository root so GitHub displays setup, test access and feature status. Link both projects' existing environment templates to preserve separate configuration. Give reviewers two local signup examples and use the role CLI for an operator they control. This avoids publishing a shared admin password or seeding accounts on hosted databases. Separate the development AI log from runtime model use and label cached selections explicitly.

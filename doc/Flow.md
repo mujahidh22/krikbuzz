@@ -33,6 +33,8 @@
 
 ## Accounts and manual deliveries
 
+The [README test login walkthrough](../README.md#test-logins) uses the existing signup and login paths. Startup seeds only `demo`. For an operator test, `npm --prefix backend run role` runs `backend/src/database/admin.ts` against the backend environment. The Docker command runs the same script inside `app` against Compose PostgreSQL.
+
 `Account.tsx` calls `api.ts`. Express in `app.ts` parses bounded JSON and delegates to `auth.ts`. `database/accounts.ts` derives a password hash off the event loop and writes the account and session in a transaction. `authorize` checks the token digest, expiry and current role. `database/admin.ts` changes roles via the operator CLI. Only an authorized simulation bypasses the due-time test in `tick`. The normal row lock, scoring, commit and hub paths still apply.
 
 ## Prediction settlement
