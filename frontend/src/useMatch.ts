@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react"
-import type { Ball, Snapshot } from "./match"
+import { loadScore, saveScore } from "./offline"
+import type { Ball, Snapshot, Summary } from "./match"
 
 import { mergeMessages, type Message } from "./Chat"
 import type { Board } from "./Predictions"
-import { applyBall } from "./feed"
+import { applyBall, mergeSummaries } from "./feed"
 import { synchronize } from "./recovery"
 
 export function useMatch() {
   const [match, setMatch] = useState<Snapshot>()
+  const [storageError,setStorageError] = useState(false)
+  useEffect(()=>{
+    if (match) void saveScore(match).catch(()=>setStorageError(true))
+  },[match])
   const [messages,setMessages] = useState<Message[]>([])
   const [board,setBoard] = useState<Board>()
   const [revision,setRevision] = useState(0)
@@ -30,6 +35,7 @@ export function useMatch() {
     let stopped = false
     let failures = 0
     let lastSeen = Date.now()
+    let serverOffset = 0
     let attempt = 0
     const offline = () => {
       attempt++
@@ -67,9 +73,17 @@ export function useMatch() {
           void fetch("/api/matches/demo/snapshot",{cache:"no-store",signal:AbortSignal.timeout(6000)})
             .then(async response=>{
               if (!response.ok) return
+              const receivedAt=Date.now()
               const data = await response.json() as Snapshot
               if (client!==ws || stopped) return
-              for (const b of data.balls) if (b.commentary) patch(b.seq,b.commentary)
+              if (!current) return
+              const serverTime = Number(response.headers.get("X-Server-Time"))
+              if (serverTime>0) serverOffset=serverTime-receivedAt
+              const lines=new Map(data.balls.filter(b=>b.commentary).map(b=>[b.seq,b.commentary]))
+              current={...current,balls:current.balls.map(b=>lines.has(b.seq)?{...b,commentary:lines.get(b.seq)}:b)}
+              for(const [seq,line] of lines) if(seq>current.lastSeq && line) patch(seq,line)
+              current=mergeSummaries(current,data.summaries??[])
+              setMatch(current)
             }).catch(()=>{})
           setRevision(n=>n+1)
           setStatus("Syncing")
@@ -78,7 +92,12 @@ export function useMatch() {
         client.onmessage = ({ data }) => {
           if (!current || stopped || client !== ws) return
           try {
-            const ball = JSON.parse(data) as Ball | {type:"commentary";text:string;ballSeq:number} | {type:"chat";message:Message} | (Board & {type:"leaderboard"})
+            const ball = JSON.parse(data) as Ball | (Summary & {type:"innings_summary"}) | {type:"commentary";text:string;ballSeq:number} | {type:"chat";message:Message} | (Board & {type:"leaderboard"})
+            if (ball.type==="innings_summary") {
+              current=mergeSummaries(current,[ball])
+              setMatch(current)
+              return
+            }
             if (ball.type==="commentary") return patch(ball.ballSeq,ball.text)
             if (ball.type==="chat") {
               setMessages(old=>mergeMessages(old,[ball.message]))
@@ -95,7 +114,7 @@ export function useMatch() {
             lastSeen = Date.now()
             failures = 0
             setMatch(current)
-            setStatus(lastSeen - Date.parse(ball.recordedAt) > 5000 ? "Syncing" : "Live")
+            setStatus(lastSeen + serverOffset - Date.parse(ball.recordedAt) > 5000 ? "Syncing" : "Live")
           } catch {
             client.close()
           }
@@ -118,7 +137,16 @@ export function useMatch() {
     const watchdog = setInterval(() => {
       if (ws?.readyState === WebSocket.OPEN && Date.now() - lastSeen > 7500) ws.close()
     }, 1500)
-    void connect()
+    void loadScore().catch(()=>undefined).then(saved=>{
+      if (stopped || attempt) return
+      if (saved) {
+        // A cold online start can be days behind. Keep the saved card visible
+        // until the current snapshot arrives, without fetching days of replay.
+        if (!navigator.onLine) current=saved
+        setMatch(saved)
+      }
+      void connect()
+    })
     return () => {
       stopped = true
       window.removeEventListener('offline',offline)
@@ -128,5 +156,5 @@ export function useMatch() {
       ws?.close()
     }
   }, [])
-  return { match, status, board, revision, messages }
+  return { match, status, board, revision, messages, storageError }
 }

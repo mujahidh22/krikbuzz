@@ -1,0 +1,14 @@
+{
+  "name":"Krikbuzz Live",
+  "short_name":"Krikbuzz",
+  "description":"Live cricket scores, ball-by-ball coverage and the last saved scorecard.",
+  "start_url":"/",
+  "scope":"/",
+  "display":"standalone",
+  "theme_color":"#112045",
+  "background_color":"#f3f6fa",
+  "icons":[
+    {"src":"/ball-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/ball-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}
+  ]
+}

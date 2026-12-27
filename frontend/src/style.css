@@ -143,7 +143,7 @@ time {white-space:nowrap;font-size:12px;color:#526380}
 .questions {display:flex;flex-wrap:wrap;gap:8px}
 .questions button {text-align:left}
 button {min-height:44px}
-@media(min-width:851px){.column {position:sticky;top:18px}}
+@media(min-width:851px) and (min-height:1180px){.column {position:sticky;top:18px}}
 
 .card table {width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
 .card th,.card td {padding:10px 2px;border-bottom:1px solid #e1e7ef;text-align:right}
@@ -162,3 +162,34 @@ button {min-height:44px}
   .feed h2 {font-size:19px}
 }
 @media(prefers-reduced-motion:reduce){* {scroll-behavior:auto}}
+
+.skip,.sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip:focus {left:12px;top:10px;width:auto;height:auto;clip-path:none;z-index:5;background:#fff;color:#123b8b;padding:12px}
+.voice {display:flex;align-items:center;gap:12px}
+.voice button {display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.voice small,.card small {color:#475975}
+.recaps {margin-top:18px}
+.recaps details+details {border-top:1px solid #dee6f1}
+.recaps summary {cursor:pointer;min-height:52px;padding:16px 22px;font-size:14px;font-weight:600}
+.recaps summary span {color:#526380}
+.recaps summary strong {display:block;margin-top:5px;font-size:18px}
+.recaps ol {list-style:none;counter-reset:highlight;display:grid;gap:12px;margin:0;padding:0 20px 20px;font-size:14px}
+.recaps li {display:flex;align-items:baseline;gap:12px;counter-increment:highlight}
+.recaps li:before {content:counter(highlight);font-weight:700;color:#16469c;background:#eaf1ff;min-width:24px;line-height:24px;text-align:center;border-radius:50%}
+.centre nav button:focus-visible {outline-offset:-3px}
+button[aria-pressed=true]:focus-visible {outline:3px solid #f8b546;outline-offset:-4px}
+@media(max-width:850px){
+  .grid {grid-template-areas:"score" "batters" "centre" "recaps" "previous"}
+  .column {display:contents}
+  .board {grid-area:score}
+  .lineup {grid-area:batters;margin:0}
+  .centre {grid-area:centre}
+  .recaps {grid-area:recaps;margin:0}
+  .previous {grid-area:previous}
+  .strip {pointer-events:none}
+}
+.alerts {border-top:1px solid #e1e7ef;display:flex;gap:12px;align-items:center;padding:10px 22px;color:#475975}
+.alerts button {display:flex;white-space:nowrap;align-items:center;gap:6px}
+.alerts button:disabled {opacity:1;color:#475975}
+.alerts small {line-height:1.35}
+@media(max-width:490px){.alerts {padding:8px 14px}.alerts small {font-size:12px}}

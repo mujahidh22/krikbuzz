@@ -1,3 +1,4 @@
+import { Voice } from "./Voice"
 import { useState } from "react"
 import { api, demo } from "./api"
 
@@ -21,6 +22,7 @@ export function Ask({connected}:{connected:boolean}) {
     }}>
       <label>Your question<input value={question} onChange={e=>edit(e.target.value)} required
         maxLength={240} disabled={busy} placeholder="Who is the top scorer?"/></label>
+      <Voice active={connected && !busy} onText={edit}/>
       <button className="primary" disabled={!connected || !question.trim() || busy}>{busy?"Checking the scorecard…":"Ask"}</button>
     </form>
     {error && <p className="error" role="alert">{error}</p>}

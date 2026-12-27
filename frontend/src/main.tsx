@@ -1,5 +1,7 @@
 import { createRoot } from "react-dom/client"
 import { useEffect, useState } from "react"
+import { Wickets } from "./Wickets"
+import { Highlights } from "./Highlights"
 import { Scorecard } from "./Scorecard"
 import { Ask } from "./Ask"
 import { Chat } from "./Chat"
@@ -23,10 +25,10 @@ function label(b: Ball) {
   return ["Dot ball", "Single", "Two runs", "Three runs", "Four runs", "", "Six runs"][b.batRuns]
 }
 function Dot({ball}: {ball: Ball}) {
-  return <span className={"dot d" + outcome(ball)} title={label(ball)}>{outcome(ball)}</span>
+  return <span className={"dot d" + outcome(ball)} aria-label={label(ball)} role="img" title={label(ball)}>{outcome(ball)}</span>
 }
 function overs(n: number) { return Math.floor(n / 6) + "." + n % 6 }
-function Scoreboard({m}: {m: Snapshot}) {
+function Scoreboard({m,session,live}: {m: Snapshot;session?:Session;live:boolean}) {
   const {score, firstInnings, innings} = m
   const rate = score.legalBalls ? (score.runs * 6 / score.legalBalls).toFixed(2) : "—"
   const active = m.balls.filter(b => b.cycle === m.cycle && b.innings === innings)
@@ -42,7 +44,8 @@ function Scoreboard({m}: {m: Snapshot}) {
         <div className="kicker">{innings === 1 ? "1st" : "2nd"} innings <span>•</span> Batting</div>
         <h2>{m.teams[innings-1]}</h2>
         <div className="total" aria-live="polite" aria-atomic="true">
-          <strong>{score.runs}/{score.wickets}</strong>
+          <span className="sr">{m.teams[innings-1]}, {score.runs} runs for {score.wickets} {score.wickets===1?"wicket":"wickets"}.</span>
+          <strong aria-hidden="true">{score.runs}/{score.wickets}</strong>
           <span>{overs(score.legalBalls)} <small>/ 5 ov</small></span>
         </div>
         <div className="rates">CRR <b>{rate}</b> {target && <>Target <b>{target}</b></>}</div>
@@ -54,6 +57,7 @@ function Scoreboard({m}: {m: Snapshot}) {
         <div className="deliveries">{current.map(ball => <Dot key={ball.seq} ball={ball}/>)}
           {Array.from({length:6-count},(_,i) => <span className="dot pending" key={"p"+i}/>)}</div>
       </div>
+      <Wickets session={session} live={live}/>
     </section>
     <section className="panel lineup">
       <div className="row"><h3>At the crease</h3><span>Runs</span></div>
@@ -61,6 +65,7 @@ function Scoreboard({m}: {m: Snapshot}) {
         <span>{batting[index]} {index===m.strike && <small>On strike</small>}</span><b>{m.batterRuns[index]}</b>
       </div>)}
     </section>
+    <Highlights m={m}/>
     {m.previousResult && <div className="previous">
       Previous game · {m.previousResult}
       {finish && <div>Final ball · {label(finish)} · {finish.score.runs}/{finish.score.wickets}</div>}
@@ -96,7 +101,7 @@ function Feed({m}: {m: Snapshot}) {
   </section>
 }
 function App() {
-  const {match, status, board, revision, messages} = useMatch()
+  const {match, status, board, revision, messages, storageError} = useMatch()
   const [compact,setCompact] = useState(false)
   useEffect(()=>{
     const update = () => setCompact(window.scrollY>310)
@@ -111,29 +116,31 @@ function App() {
     return ()=>window.removeEventListener("session-expired",clear)
   },[])
   return <>
+    <a className="skip" href="#views">Skip to match views</a>
     <header><div className="wrap row">
       <div className="brand"><i/>Krikbuzz <em>Live</em></div>
       <div className="actions"><span role="status" className={"connection "+status}>{status}</span>
-        <Account session={session} change={setSession}/></div>
+        <Account offline={status==="Offline"} session={session} change={setSession}/></div>
     </div></header>
     <main className="wrap">
       {match ? <>
         <div className="eyebrow">Demo match <span>·</span> Game {match.cycle} <span>·</span> 5 overs</div>
         <h1>{match.teams[0]} <span>vs</span> {match.teams[1]}</h1>
+        {storageError && <p className="notice" role="status">Offline storage unavailable on this device.</p>}
         {compact && <div className="strip row">
           <b>{match.teams[match.innings-1]}　{match.score.runs}/{match.score.wickets}</b>
           <span>{overs(match.score.legalBalls)} ov · {status}</span>
         </div>}
         {status!=="Live" && <p className="notice">{status} · Showing the last saved score
-          {match.balls.length>0 && " at "+new Date(match.balls.at(-1)!.recordedAt).toLocaleTimeString()}</p>}
+          {match.balls.length>0 && " at "+new Date(match.balls.at(-1)!.recordedAt).toLocaleString()}</p>}
         <div className="grid">
-          <Scoreboard m={match}/>
+          <Scoreboard m={match} session={session} live={status==="Live"}/>
           <div className="panel centre">
-            <nav aria-label="Match views">{["Feed","Card","Predict","Chat","Ask"].map(item=>
-              <button key={item} aria-pressed={view===item} onClick={()=>setView(item)}>{item}</button>)}</nav>
+            <nav id="views" tabIndex={-1} aria-label="Match views">{["Feed","Card","Predict","Chat","Ask"].map(item=>
+              <button key={item} aria-label={item==="Card"?"Scorecard":item==="Ask"?"Ask the match":item} aria-pressed={view===item} onClick={()=>setView(item)}>{item}</button>)}</nav>
             <div hidden={view!=="Feed"}><Feed m={match}/></div>
             {view==="Card" && <Scorecard m={match}/>}
-            <div hidden={view!=="Ask"}><Ask connected={status==="Live"}/></div>
+            <div hidden={view!=="Ask"}><Ask connected={status==="Live" && view==="Ask"}/></div>
             <div hidden={view!=="Chat"}>
               <Chat messages={messages} session={session} revision={revision} visible={view==="Chat"} connected={status==="Live"}/>
             </div>
@@ -146,3 +153,7 @@ function App() {
   </>
 }
 createRoot(document.getElementById("root")!).render(<App/>)
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  void navigator.serviceWorker.register("/sw.js").catch(()=>console.warn("Offline shell unavailable"))
+}

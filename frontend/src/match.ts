@@ -39,7 +39,12 @@ export type Ball = {
   transition: { result: string | null; next: MatchState } | null
 }
 
+export type Summary = {
+  cycle:number; innings:number; closingSeq:number; source:"model"|"cache"|"stats"; highlights:string[]
+}
+
 export type Snapshot = MatchState & {
+  summaries?:Summary[]
   id: string
   teams: string[]
   lineups: string[][]

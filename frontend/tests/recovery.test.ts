@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import type { Ball, Snapshot } from "../src/match.ts"
-import { previousFinish } from "../src/feed.ts"
+import { previousFinish, mergeSummaries } from "../src/feed.ts"
 import { synchronize } from "../src/recovery.ts"
 
 // Independent HTTP and socket fixtures. The browser does not run the simulator.
@@ -46,4 +46,11 @@ test("replay retains the winning wide when the new game opens", async () => {
   assert.equal(previousFinish(next)?.score.runs, 1)
   assert.equal(previousFinish(next)?.extras.wide, 1)
   await assert.rejects(synchronize(snapshot, async () => Response.json({ balls:[{...ball,seq:12}] })))
+})
+
+test("late and repeated summaries keep the two most recent innings in closing order",()=>{
+  const recap=(closingSeq:number)=>({cycle:1,innings:1,source:"cache" as const,closingSeq,highlights:["a","b","c"]})
+  const m=mergeSummaries(snapshot,[recap(30),recap(60)])
+  const refreshed=mergeSummaries(m,[recap(60),recap(90),recap(30)])
+  assert.deepEqual(refreshed.summaries?.map(s=>s.closingSeq),[90,60])
 })

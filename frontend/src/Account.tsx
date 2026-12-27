@@ -1,13 +1,13 @@
 import { useRef, useState } from "react"
 import { api, type Session } from "./api"
 
-export function Account({session, change}: {session?:Session; change:(session?:Session)=>void}) {
+export function Account({session, change, offline}: {offline:boolean;session?:Session; change:(session?:Session)=>void}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [signup, setSignup] = useState(false)
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState("")
   return <>
-    <button className="account" onClick={() => {setError(""); dialog.current?.showModal()}}>
+    <button className="account" disabled={offline} onClick={() => {setError(""); dialog.current?.showModal()}}>
       {session?.user.name ?? "Sign in"}
     </button>
     <dialog ref={dialog} aria-labelledby="account-title">
@@ -40,7 +40,7 @@ export function Account({session, change}: {session?:Session; change:(session?:S
             placeholder="At least 8 characters" autoComplete={signup?"new-password":"current-password"}/></label>
         </>}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? "Please wait…" : session ? "Sign out" : signup ? "Create account" : "Sign in"}</button>
+        <button className="primary" disabled={busy||offline}>{busy ? "Please wait…" : session ? "Sign out" : signup ? "Create account" : "Sign in"}</button>
         {!session && <button type="button" disabled={busy} onClick={()=>{setSignup(!signup); setError("")}}>
           {signup?"Already registered? Sign in":"New here? Create account"}
         </button>}

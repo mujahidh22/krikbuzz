@@ -1,4 +1,4 @@
-import type { Ball, Snapshot } from "./match.ts"
+import type { Ball, Snapshot, Summary } from "./match.ts"
 
 export function applyBall(current: Snapshot, ball: Ball): Snapshot {
   if (ball.seq <= current.lastSeq) return current
@@ -21,4 +21,10 @@ export function applyBall(current: Snapshot, ball: Ball): Snapshot {
 
 export function previousFinish(m: Snapshot) {
   return m.balls.find(b => b.cycle === m.cycle - 1 && b.transition?.result)
+}
+
+export function mergeSummaries(match:Snapshot, incoming:Summary[]):Snapshot {
+  const summaries=new Map((match.summaries??[]).map(s=>[s.closingSeq,s]))
+  for (const item of incoming) summaries.set(item.closingSeq,item)
+  return {...match,summaries:[...summaries.values()].sort((a,b)=>b.closingSeq-a.closingSeq).slice(0,2)}
 }
