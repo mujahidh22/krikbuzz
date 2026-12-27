@@ -81,3 +81,7 @@ Keep the current game and previous finish for the detailed scorecard. Allow paus
 ## 2026-12-26 · D020 · Free OpenRouter model
 
 Use the free Nemotron variant with short responses. Other candidates returned 429 or exhausted the 64-token budget. With 50 daily requests and roughly 34,560 daily deliveries, use an optional interval to spend about 24 requests per uninterrupted day on background commentary. Keep interactive requests independent. The default for other deployments remains full processing.
+
+## 2026-12-27 · D021 · Native Windows verification
+
+Use the user's new local PostgreSQL database for development and isolated schemas for automated tests. Keep the Docker volume independent. After two watcher-related disconnects, run the compiled backend while Vite continues serving source changes. Backend edits require an explicit rebuild and restart.

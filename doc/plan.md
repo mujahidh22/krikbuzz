@@ -42,7 +42,7 @@ Mark each milestone complete only after its checks pass. [Feature records](Featu
 
 ## Setup and smoke checks
 
-Choose one workflow at a time. Docker Compose uses the same named PostgreSQL volume across all three. Keep that volume when switching modes. Startup runs migrations and seeds only a missing demo.
+Choose one workflow at a time. Compose keeps PostgreSQL in a named volume. Native PostgreSQL uses its own database and history. Switching between them does not transfer data. Startup runs migrations and seeds only a missing demo.
 
 ### Combined app
 
@@ -70,22 +70,24 @@ Open [the Vite server](http://127.0.0.1:5173/). Express serves the API on port 3
 
 ### Separate servers with local Node.js
 
-Run `node --version` in the terminal you will use for development. If you use NVM, `nvm current` shows the selected version. Use Node.js 24.7.0 or newer for built-in Argon2id. The frontend alone supports Node 24. The Docker workflows above use Node 24 independently of your local selection. Run `npm ci` on first setup and after lockfile changes. On later starts, run `npm run dev` in each folder.
+Run `node --version` in the terminal you will use for development. If you use NVM, `nvm current` shows the selected version. Use Node.js 24.7.0 or newer for built-in Argon2id. The frontend alone supports Node 24. The Docker workflows above use Node 24 independently of your local selection. Run `npm ci` on first setup and after lockfile changes.
 
 For a fresh checkout, create only missing environment files. If using an existing development database, configure `backend/.env` with its URL and skip the Docker database command. Use a dedicated development database because the backend tests create and drop temporary schemas.
 
 ```powershell
 if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
 if (!(Test-Path frontend/.env)) { Copy-Item frontend/.env.example frontend/.env }
-docker compose -f compose.yaml -f compose.dev.yaml up -d --wait db
 ```
 
-In the first terminal, from the root, run the API. The default backend URL connects to the dev database on loopback port 5433.
+For the Windows setup, point `DATABASE_URL` in `backend/.env` at the existing `krikbuzz` database on `localhost:5432`. Docker is unnecessary in this mode. To use the example URL on port 5433 instead, run `docker compose -f compose.yaml -f compose.dev.yaml up -d --wait db` at the root.
+
+In the first terminal, from the root, run the API. Use the compiled entry point for uninterrupted tests because the Windows watcher can restart on unrelated file activity. See [B005](bugs/B005-windows-watch.md).
 
 ```powershell
 Set-Location backend
 npm ci
-npm run dev
+npm run build
+npm start
 ```
 
 In a second terminal, from the root, run Vite.

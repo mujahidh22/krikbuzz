@@ -1,11 +1,11 @@
 # Execution flow
 
-**Latest change** — [F009](features/F009-match-ux.md) verified the account, scorecard, prediction, chat, Ask and recovery paths. The two npm projects still communicate over HTTP and WebSocket.
+**Latest verification** — [B005](bugs/B005-windows-watch.md) covers native Windows startup and recovery. Vite on 5173 forwards HTTP and WebSocket traffic to Express on 3100. Express reads the local PostgreSQL connection from the backend environment.
 
 ## Build and development paths
 
 - Combined mode builds `frontend/` with Vite, compiles `backend/` with TypeScript and copies only the frontend's built assets to `/backend/dist/web` in the final image. Express serves that folder on port 3100.
-- Separate mode runs `npm run dev` in both projects. The selected local Node version (24.7 or newer) or the Node 24 container watches `backend/src/main.ts`. Vite reads `frontend/vite.config.ts` and forwards `/api` and `/ws` to the backend. The browser keeps using the Vite origin. Compose uses the service hostname `app` while local Node uses loopback.
+- For a stable separate Windows run, `npm run build` compiles the backend and `npm start` runs `backend/dist/src/main.js`. The frontend uses `npm run dev`. Vite reads `frontend/vite.config.ts` and forwards `/api` and `/ws` to the backend. The browser keeps using the Vite origin. Compose uses the service hostname `app` while local Node uses loopback.
 - The local Node backend loads `backend/.env` before opening the pool. Vite reads `frontend/.env` for the dev port and proxy target. Docker excludes these files from image layers and supplies runtime settings through Compose.
 
 ## Startup and health

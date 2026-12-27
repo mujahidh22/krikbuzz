@@ -28,3 +28,5 @@
 **F009** — Baseline `a084732`. Restore both projects to the baseline and rebuild. No schema changes are needed. Retest the live connection, offline badge, paused feed and long scorecard. Preserve ignored environment files and both database volumes.
 
 **F008 free model** — Baseline `c01929a`. Clear `LLM_MODEL` in the ignored backend environment and recreate only the app to stop provider calls. Preserve the database and pending jobs. To restore full processing on a higher-capacity endpoint, remove the interval and optional effort settings after checking the backlog. Recheck health, the live cursor and moderation status.
+
+**Native Windows run and B005** — Baseline `52d5278`. Stop only the project’s frontend and backend processes after checking their command lines and listening ports. Leave the PostgreSQL service and both databases intact. To return to the bundled app, run `docker compose up --build --wait` and check health and its own match cursor. The local and Compose histories are separate.
