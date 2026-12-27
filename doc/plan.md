@@ -1,6 +1,6 @@
 # Krikbuzz Live implementation plan
 
-**Status** — Core flows run locally. Model testing, hands-on accessibility checks and release remain open. See the [current handover](Handover.md). Use the [system architecture](architecture.md) for module boundaries, data flows and contracts.
+**Status** — Core features, summaries, the offline scorecard, voice input and wicket alerts are implemented locally. Free Render configuration is ready for account review. Public timing and physical-device checks remain open. See the [current handover](Handover.md). Use the [system architecture](architecture.md) for module boundaries, data flows and contracts.
 
 [Build order](#build-order) · [Setup](#setup-and-smoke-checks) · [Test plan](#test-plan) · [Worked over](#worked-over) · [Latency test](#live-delivery-baseline) · [Release](#release-checklist-and-walkthrough)
 
@@ -10,21 +10,22 @@
 
 ## Build order
 
-Mark each milestone complete only after its checks pass. [Feature records](Feature.md) and [bug records](Bug.md) preserve the evidence. Keep each milestone runnable and commit it with passing tests. Complete the mandatory release before optional features. Start bonus work with the offline PWA, which reuses the saved scorecard and replay cursor.
+Mark each milestone complete only after its checks pass. [Feature records](Feature.md) and [bug records](Bug.md) preserve the evidence. Keep each milestone runnable and commit it with passing tests. The current scope includes the browser bonuses and G2. G1 is excluded by request.
 
 | Done | Order | Deliverable | Completion check |
 | --- | --- | --- | --- |
-| ☑ | 1 | TypeScript projects, Express 5, Compose, PostgreSQL migrations, API contracts, seed, health, CI definition | Clean local startup, health and idempotent seed verified in [F001](Feature.md). Hosted CI and provider quota remain open. |
+| ☑ | 1 | TypeScript projects, Express 5, Compose, PostgreSQL migrations, API contracts, seed, health, CI definition | Clean local startup, health and idempotent seed verified in [F001](Feature.md). [CI passed on the earlier revision](https://github.com/mujahidh22/krikbuzz/actions/runs/52074302463). Repeat CI for the new release. |
 | ☑ | 2 | M2 scoring library, automatic simulator, match reads, snapshot, replay | Compare the hand-checked over with stored projections and replay. Verify multiple loops, restart, and recovery after a failed transaction. |
 | ☑ | 3 | M3 socket hub and first mobile score/feed screen | [F003](features/F003-live-screen.md) passed local browser checks and 5,000 ordered frame receipts. Sustained pressure and room isolation passed locally. Public timing is deferred to release. |
 | ☑ | 4 | M1 signup, login, sessions, protected simulation endpoint | Test valid and invalid credentials, duplicate signup, role injection, and 401/403 responses. Verify fan denials leave simulator state unchanged. |
 | ☑ | 5 | M4 prediction transactions, settlement, leaderboard and UI | Prove uniqueness, first-ball locking, exact bucket edges, void handling, live updates, and retry safety. |
-| ☐ | 6 | M5 chat history, live events, limiter and AI moderation | [F007](features/F007-chat.md) passed local fixture checks and the free model allowed benign text and blocked an insult. |
-| ☐ | 7 | M6 commentary jobs and grounded Ask | [F008](features/F008-match-assistant.md) passed deterministic tests and real-provider smoke checks. Continuous commentary coverage remains open. |
+| ☑ | 6 | M5 chat history, live events, limiter and AI moderation | [F007](features/F007-chat.md) passed local fixture checks and the free model allowed benign text and blocked an insult. |
+| ☑ | 7 | M6 commentary jobs and grounded Ask | [F008](features/F008-match-assistant.md) passed deterministic tests and real-provider smoke checks. [F010](features/F010-delivery-coverage.md) covered all 399 locally stored balls using validated and reused model choices. |
 | ☐ | 8 | M7 responsive UX, accessibility and recovery | [F009](features/F009-match-ux.md) covers browser widths, keyboard, accessibility tree and offline recovery. Hands-on device and screen-reader verification remain open. |
-| ☐ | 9 | Mandatory release and walkthrough | [Local integrated benchmark](features/F009-match-ux.md) passed. Public testing is deferred at the user’s request. |
-| ☐ | 10 | Offline PWA scorecard | Reload offline on a phone, verify score age, then reconnect across an innings break. Repeat the mandatory checks. |
-| ☐ | 11 | G1, G2, then additional bonuses as separate changes | Test cross-instance recovery, three grounded highlights, and each supported bonus. Repeat release checks after each deployed change. |
+| ☐ | 9 | Mandatory release and walkthrough | [Local integrated benchmark](features/F009-match-ux.md) passed. [F015](features/F015-render.md) covers the free Render configuration. The public URL is still pending. |
+| ☐ | 10 | Offline PWA scorecard | [F012](features/F012-offline.md) passed a desktop Chrome offline reload and game rollover. A physical phone remains to be checked. |
+| ☑ | 11 | G2 innings highlights | [F011](features/F011-innings.md) checked three supported highlights per innings. |
+| ☐ | 12 | Voice Ask and wicket push | [F013](features/F013-voice.md) and [F014](features/F014-wickets.md) passed simulated checks. Verify physical speech recognition and delivery on a subscribed phone. |
 
 ### Workspace layout
 
@@ -106,9 +107,9 @@ Register a fan in the UI. For local operator access, run `npm run role -- fan@ex
 
 ### Model configuration
 
-Set `LLM_BASE_URL` (including the provider's version path), `LLM_MODEL` and `LLM_API_KEY` in `backend/.env`. The adapter adds `/chat/completions`. Use HTTPS for remote endpoints. Loopback servers can omit the key. Use named entries on separate lines. A bare secret can appear in a configuration parse error. Restart the native backend or run `docker compose up -d --force-recreate app` after changes. Chat stays read-only until a moderation provider is configured. Never put credentials in the frontend or commit them. Without model settings, Ask uses a small set of supported question forms and the feed shows local descriptions. Each new ball creates a job. Enabling a provider also runs the pending queue, so check quotas and cost first. There is no automatic backfill for balls predating migration 006.
+Set `LLM_BASE_URL` (including the provider's version path), `LLM_MODEL` and `LLM_API_KEY` in `backend/.env`. The adapter adds `/chat/completions`. Use HTTPS for remote endpoints. Loopback servers can omit the key. Use named entries on separate lines. A bare secret can appear in a configuration parse error. Restart the native backend or run `docker compose up -d --force-recreate app` after changes. Chat stays read-only until a moderation provider is configured. Never put credentials in the frontend or commit them. Without model settings, Ask uses a small set of supported question forms and the feed shows local descriptions. Each new ball creates a job. Enabling a provider also runs the pending queue, so check quotas and cost first. Migration 007 creates missing jobs for old balls and completed innings.
 
-The free setup in `backend/.env.example` uses [NVIDIA Nemotron 3.5 Lightning](https://openrouter.ai/nvidia/nemotron-3.5-lightning:free) with `LLM_REASONING_EFFORT=none` for short replies. `LLM_COMMENTARY_INTERVAL_MS=3600000` samples the newest pending delivery at startup and waits an hour between background requests per process. Other balls keep local descriptions. Restarts reset the timer. The [free request limits](https://openrouter.ai/docs/api_reference/limits) apply to Ask and chat too. Only unset the interval with enough capacity for both new deliveries and older queued jobs.
+The free setup in `backend/.env.example` uses [NVIDIA Nemotron 3.5 Lightning](https://openrouter.ai/nvidia/nemotron-3.5-lightning:free) with `LLM_REASONING_EFFORT=none` for short replies. Set `LLM_CACHE_OUTCOMES=true` and `LLM_COMMENTARY_INTERVAL_MS=0` to process every ball. Repeated outcomes reuse a model-selected template. Summaries can reuse the same three categories for equivalent innings. Names and numbers always come from the current records. Background cache misses use up to 24 requests per UTC day per database. A new outcome may wait for quota or retries. The [provider limits](https://openrouter.ai/docs/api_reference/limits) also cover Ask and chat. Disable reuse only with capacity for fresh requests across all jobs.
 
 ### Check the public API
 
@@ -233,7 +234,7 @@ In the two-instance test, confirm both APIs actually serve fans before interrupt
 
 Run a live sample spanning a completed over. Compare committed sequences with validated AI result keys after the queue drains. Record pending, rejected, fallback, duplicate and missing results separately. Require one validated line per ball.
 
-Simulate one minute of provider downtime in staging. Expect about 24 pending lines, uninterrupted scoring and no unmoderated publication. Check recovery while new jobs arrive. Ask the same question at fixture sequences 5 and 8, test a question spanning a rollover and challenge the classifier with invented entities and instructions to fabricate a number.
+Simulate one minute of provider downtime in staging. With reuse disabled expect about 30 pending lines, uninterrupted scoring and no unmoderated publication. Check recovery while new jobs arrive. Ask the same question at fixture sequences 5 and 8, test a question spanning a rollover and challenge the classifier with invented entities and instructions to fabricate a number.
 
 ### Browser and accessibility
 
@@ -241,7 +242,23 @@ Test at 320 px, 360 px, tablet and desktop sizes. Complete signup, prediction, s
 
 **Bonus features (up to 30 extra points)** — Verify offline reload followed by catch-up, exactly three supported summary highlights, push opt-in and unsubscribe, and voice permission denial with typed fallback. Record browser and device details.
 
+## Free Render setup
+
+1. Use a revision containing [render.yaml](../render.yaml) on a GitHub branch connected to your Render account. In Render choose **New → Blueprint**, connect the repository and review the diff. Use the root Blueprint and verify exactly one **free** Docker web service and one **free** PostgreSQL database in Singapore. Stop if a paid resource appears.
+2. Enter the free OpenRouter key in Render's secret prompt for `LLM_API_KEY`. Keep it off GitHub. The [Blueprint](https://render.com/docs/blueprint-spec) supplies the internal database URL, public service port and model settings. The first boot migrates and seeds a fresh database. Local users and match history stay local.
+3. After deployment, open the assigned HTTPS origin, check `/api/health`, then watch `demo` through at least one transition. Confirm the WebSocket upgrade and replay from a previous sequence. Review the deployment's logs for errors without exposing secrets.
+4. From `backend/`, set `BASE_URL` to the service origin and optionally set `REPORT_PATH` to a new local file such as `dist/render-receipts.json`. Run `npm run test:live` from outside the service network. The harness calibrates the clock using the health response header at the beginning and end, reports a conservative maximum, checks 5,000 receipts and compares reconnect replay with HTTP.
+5. On a supported phone, open the production site online once. Confirm offline reload, tap **Ask → Speak**, review the transcript and submit. Sign in and turn on **Wicket alerts**, background the app, verify a dismissal opens the match, then turn alerts off. Repeat with permission denied. Test with TalkBack or VoiceOver.
+
+[Render free limits](https://render.com/docs/free) include sleep after 15 minutes without inbound traffic, a shared monthly allowance of 750 service hours, and a 1 GB PostgreSQL database expiring after 30 days with no managed backups. Export data before expiry. The scheduler pauses while asleep and resumes from the last committed sequence. This free setup cannot guarantee continuous unattended simulation.
+
 ## Release checklist and walkthrough
+
+**How to explain replay.** The client remembers the last contiguous sequence. The hub registers the viewer before rechecking the head. It sends missed rows in order and raises the target if a live ball arrives during replay. HTTP catch-up and socket delivery use the same stored sequences.
+
+**How to explain AI accuracy.** Ask pins the cycle and sequence, validates an allowed intent and renders facts in code. Unsupported questions are refused. Commentary and highlights accept only allowed choices. The templates never supply a player's total or a match result.
+
+**At 100,000 fans.** One 1 KB ball frame implies about 100 MB of socket writes within a second. Measure network capacity, event-loop lag, connection memory and simultaneous replay load first. Wicket fan-out also needs to move outside the scoring transaction at that scale. These are estimates. See [capacity](architecture.md#capacity-at-100000-fans).
 
 Save raw receipts, HTTP comparison data and the summary together by revision. Include provider coverage, refusal examples, a replay trace and mobile captures. Mark skipped checks explicitly and remove credentials, private messages and authorization headers from all artifacts.
 

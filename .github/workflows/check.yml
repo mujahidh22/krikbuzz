@@ -15,6 +15,9 @@ jobs:
       - name: Check the bundled page and API
         run: |
           curl -fsS http://127.0.0.1:3100/ | grep 'id="root"'
+          curl -fsS http://127.0.0.1:3100/sw.js | grep 'krikbuzz-shell'
+          curl -fsS http://127.0.0.1:3100/manifest.webmanifest | grep 'standalone'
+          curl -fsS http://127.0.0.1:3100/ball-192.png -o /dev/null
           curl -fsS http://127.0.0.1:3100/api/health | grep '"status":"ok"'
       - if: failure()
         run: docker compose logs

@@ -85,3 +85,27 @@ Use the free Nemotron variant with short responses. Other candidates returned 42
 ## 2026-12-27 · D021 · Native Windows verification
 
 Use the user's new local PostgreSQL database for development and isolated schemas for automated tests. Keep the Docker volume independent. After two watcher-related disconnects, run the compiled backend while Vite continues serving source changes. Backend edits require an explicit rebuild and restart.
+
+## 2026-12-27 · D022 · Free commentary and summaries
+
+Hourly sampling left most deliveries without model wording. The free deployment now sets `LLM_CACHE_OUTCOMES=true` and interval zero. Share only an exact, validated template or selection of highlight IDs for equivalent facts. Substitute all names, runs and results from the current record. Persist choices and the daily limit of 24 background attempts in PostgreSQL so a restart cannot spend the allowance twice. Ask and chat share the provider quota but bypass this cap. A cache hit reuses an AI choice. For a fresh request per delivery, turn off reuse and supply enough provider capacity.
+
+## 2026-12-27 · D023 · Device features
+
+Use the production build's versioned static files and save just the public match in IndexedDB. A cached card can open offline, while an online cold start fetches the bounded snapshot. A reconnect after a disconnection uses the contiguous cursor. Use browser speech recognition on explicit action and let the fan review the transcript before submission. Recognition availability and audio processing depend on the browser.
+
+## 2026-12-27 · D024 · Wicket alerts
+
+Use the browser Push API with Node's ES256 signing and an empty push. This fits the approved dependencies. Persist one VAPID identity per database. Restrict destinations to supported push services and fetch the short-lived inbox over the same origin. Authorize opt-in with a fan session. The browser's private subscription URL lets it receive public scores and opt out after logout. Never log that URL. A delivery transaction queues one row per subscriber. This is appropriate for the demo. At large subscriber counts, move fan-out to a separate job after commit.
+
+## 2026-12-27 · D025 · Render free tier
+
+Build one same-origin Docker web service and one private PostgreSQL instance in Singapore. Keep API keys out of the Blueprint and local history on the user's machine. Free hosting can sleep and the database has a limited lifetime. This is a demo release. Redis is out of scope by request.
+
+## 2026-12-27 · D026 · Timing and test isolation
+
+A [3,335 ms gap](bugs/B006-simulator-gap.md) justified a two-second writer interval. Keep the existing three-second delivery limit and one-second fan-out limit. Use timestamp headers on health and snapshots to estimate clock offset. The live harness measures offset before and after a remote run, includes uncertainty in its upper bound and optionally writes a new JSON receipt file without overwriting old evidence. Limit concurrent backend test files to two. Two integration cases had timed out during concurrent local builds. They passed with the same deadlines and fewer simultaneous PostgreSQL schemas.
+
+## 2026-12-27 · D027 · Test lifecycle
+
+The database fixture now runs registered dependent cleanup in reverse order before closing its PostgreSQL pool. This preserves useful error logging during operation and fixes [B007](bugs/B007-fixture-shutdown.md) without changing the production shutdown path.

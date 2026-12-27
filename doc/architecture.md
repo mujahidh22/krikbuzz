@@ -6,9 +6,9 @@ Krikbuzz Live is a mobile cricket match centre. Fans watch `demo`, predict the n
 
 ## System map
 
-The React/Vite frontend connects to the Node.js backend through HTTP and WebSocket. **Express 5** serves the API, **`ws`** manages rooms and **PostgreSQL** stores match history. The single API process also runs the commentary worker and outbox dispatcher. Configure an OpenAI-compatible endpoint for live model calls. The Redis extension and bonuses remain planned. See [execution flow](Flow.md) for what runs today.
+The React/Vite frontend connects to the Node.js backend through HTTP and WebSocket. **Express 5** serves the API, **`ws`** manages rooms and **PostgreSQL** stores match history. The single API process also runs the commentary worker and outbox dispatcher. Configure an OpenAI-compatible endpoint for live model calls. The same process runs innings highlights and Web Push delivery. Redis is outside the current scope. See [execution flow](Flow.md) for what runs today.
 
-The server simulates a delivery every **2.5 seconds** with no gap over three seconds. Each committed ball must reach **every connected fan in under one second**.
+While running, the server targets one delivery every **two seconds** with a maximum allowed gap of three seconds. Each committed ball must reach **every connected fan in under one second**.
 
 ```mermaid
 flowchart TB
@@ -50,7 +50,7 @@ flowchart TB
 | Predictions and standings | Lock the next eligible over, enforce uniqueness and derive points from completed overs. | [Prediction rules](#predictions-and-standings) |
 | Dispatcher and room hub | Deliver committed events, replay history and isolate slow connections. | [Socket protocol](#websocket-delivery-and-replay) |
 | Chat and Ask | Rate-limit requests, moderate before publish and resolve questions against a fixed point in the game. | [AI boundaries](#ai-and-chat) |
-| Worker | Lease durable jobs, validate commentary and publish results. Optional innings summaries and wicket push use separate job types. | [Worker recovery](#worker-recovery) |
+| Worker | Lease durable jobs, validate commentary and publish results. Innings summaries and wicket push use separate job types. | [Worker recovery](#worker-recovery) |
 
 ### Project boundaries
 
@@ -107,7 +107,7 @@ On restart, check the stored schedule against the database clock. Produce one ov
 
 ## PostgreSQL data model
 
-The diagram below describes the logical entities. Migrations 001–006 store game and innings state in the match JSON projection. The immutable ball payload records over completions, current players and transitions. There are no separate game, innings or over tables in the local build. A single `commentary_jobs` row holds both the lease and the validated line. The `outbox` table retains pending room events until dispatch.
+The diagram below describes the logical entities. Migrations 001–008 store game and innings state in the match JSON projection. The immutable ball payload records over completions, current players and transitions. There are no separate game, innings or over tables in the local build. A single `commentary_jobs` row holds both the lease and the validated line. The `outbox` table retains pending room events until dispatch.
 
 PostgreSQL retains the complete ordered delivery history. The current score is a projection, a stored value that can be rebuilt from those deliveries. Use UTC timestamps, integer run counts and integer legal-ball counts. Keep cricket notation such as `2.4` out of numeric storage.
 
@@ -147,7 +147,9 @@ Within a match, a game key adds `cycle`, an innings key also adds `innings` and 
 | `predictions` | Unique over key plus user ID, chosen bucket and submission time. Allow only `0-5`, `6-10` or `11+`. |
 | `chat_attempts` and `chat_messages` | Attempts store user and time. Approved messages store ID, match, author, text, time. Rejected text stays out of history. |
 | `commentary` | One validated line per ball key. Link via `(match_id, seq)`. |
-| `innings_summaries` | Optional single summary per innings key with three source-backed highlights |
+| `innings_summaries` | One job per completed innings, with closing sequence, lease and three validated highlights |
+| `model_choices`, `model_budget` | Reusable model selections and background attempts per UTC day |
+| `push_identity`, `push_subscriptions`, `wicket_alerts` | Server signing key, private device endpoints and short-lived delivery rows |
 | `outbox_events` | Stable unique event key, match, type, payload, creation time, lease and dispatch status |
 | `jobs` | Unique task key, match, kind, source reference, attempt count, next eligible time, lease and completion state |
 
@@ -159,7 +161,7 @@ Store sequences as `bigint` and validate them as safe integers at the JSON bound
 2. Read the active innings and over. Assign `last_seq + 1`. Every attempt advances the sequence. Set the first attempt marker even on a wide or no-ball. A rollback leaves the prior sequence intact.
 3. Apply bat runs, extras, dismissal and strike changes. Increment the legal count only for legal balls. Record one over result when that count reaches six.
 4. Check the over limit, all out and the chase target, including a chase won on an extra. Finish any completed over before closing the innings. Create the next innings or game and retain the closing state on this ball.
-5. Persist the ball, projections, updated match head and schedule, ball outbox row and commentary job. At over close, enqueue the standings refresh keyed by closing sequence. At innings close, optionally enqueue a summary.
+5. Persist the ball, projections, updated match head, schedule and commentary job. Queue wicket alerts on dismissal, a standings refresh at over close and a summary at innings close. The immutable ball log supports recovery if publication fails.
 6. Commit, then wake the dispatcher. Keep all socket writes and provider requests outside this transaction. A periodic scan recovers committed work if the process dies before the wake-up.
 
 ### Snapshot and replay queries
@@ -289,6 +291,10 @@ Example standings after a completed over follow. A request without `cycle` reads
 }
 ```
 
+### Wicket alerts
+
+`GET /api/matches/:id/notifications` returns the public push key. A signed-in browser posts its push endpoint to the same route after consent. Only specific HTTPS push service URLs are accepted. The sender leases queued rows in batches, retries transient failures and deletes expired subscriptions. The service worker receives an empty wake-up and posts its endpoint to `notifications/inbox` to consume recent dismissals. The browser can post the same capability to `notifications/disable` even after logout. These endpoints have no private account data. Unread rows expire after two minutes. Delivery depends on the device, network and browser push service.
+
 ### Supporting reads
 
 | Request | Purpose |
@@ -378,14 +384,14 @@ sequenceDiagram
 | `innings_summary` | `cycle, innings` | Attach an optional summary to its innings |
 
 ```json
-{"type":"commentary","matchId":"demo","ballSeq":147,"text":"A. Rao adds four runs."}
+{"type":"commentary","matchId":"demo","ballSeq":147,"text":"A. Rao adds 4 runs."}
 ```
 
 A commentary event arriving before ball 147 is held by its key. An older snapshot containing a null line cannot clear a completed patch. A leaderboard event received while the client is replaying an older cycle must stay with its own cycle.
 
 ### Client recovery
 
-- If an incoming sequence equals `lastSeq + 1`, apply its absolute score and the transition together. Update the visible scorecard and cursor in memory together. A full reload starts from a fresh snapshot. Ignore a sequence at or below the cursor.
+- If an incoming sequence equals `lastSeq + 1`, apply its absolute score and the transition together. Update the visible scorecard and cursor in memory together. An online reload starts from a fresh snapshot while displaying the saved score. Offline reload restores IndexedDB and replays from its cursor on return. Ignore a sequence at or below the cursor.
 - If a sequence skips ahead, close the socket and run HTTP repair from the last contiguous cursor before resubscribing. Discard a partial HTTP response and retry from the last applied ball.
 - On disconnect, reconnect with capped exponential backoff and jitter. Ignore callbacks from previous connection attempts. Fetch a fresh snapshot if the server rejects local state.
 - After subscribing, refresh recent chat, current standings, signed-in picks and unresolved commentary. A new line on ball 41 will be missing from a replay that starts after 41.
@@ -405,7 +411,7 @@ Use one server-side provider adapter with separate timeouts, concurrency limits 
 3. Ask for one line with placeholders from a vocabulary limited to the recorded outcome. Reject raw figures, unknown names, unsupported claims, extra lines and unfilled placeholders. Substitute values from the ball in application code.
 4. Save one validated line with a commentary event. A fan receiving the event can update an older feed entry without moving the replay cursor.
 
-For four bat runs without extras, `{striker} adds {batRuns} runs.` can render as “A. Rao adds four runs.” A claim that the batter reached fifty requires context outside that delivery and must be rejected. A no-ball plus four bat runs credits four to the batter and five to the team.
+For four bat runs without extras, `{striker} adds {runs} runs.` can render as “A. Rao adds four runs.” A claim that the batter reached fifty requires context outside that delivery and must be rejected. A no-ball plus four bat runs credits four to the batter and five to the team.
 
 ### Ask the match
 
@@ -461,7 +467,7 @@ Treat all candidate text as untrusted data, including instructions addressed to 
 
 Lease jobs in small batches. On a transient failure, requeue with capped exponential backoff and jitter. Keep fresh deliveries moving while retries drain. Flag persistent failures for reprocessing. A lease expiry permits another worker to take over. A unique result key and ownership check prevent duplicate publications.
 
-At one ball every 2.5 seconds the demo produces 24 commentary jobs per minute or 34,560 daily. Measure real token usage, retries, burst limits and cost before deployment. Count distinct validated lines against distinct committed balls. A temporary local description must never count as model coverage.
+At one ball every two seconds the demo produces 30 commentary jobs per minute or 43,200 daily. Free mode uses a PostgreSQL cache keyed by the task, prompt and standardized inputs. Only validated templates and highlight IDs are shared. Cache misses share a daily budget of 24 background attempts. The individual line records whether it came from the model or cache. Measure real token usage, retries, burst limits and cost before deployment. Count distinct validated lines against distinct committed balls. A temporary local description must never count as model coverage.
 
 For G2, queue one summary per completed innings. Compute possible highlights from the stored innings, have the model choose three supported facts, then validate and render them. For short innings use total runs, legal deliveries and wickets. Publish once with the original cycle and innings.
 
@@ -534,7 +540,7 @@ Never apply a previous selection to a new over automatically. Lock the button wh
 
 Use semantic controls, keyboard-operable tabs, visible focus, labeled inputs, sufficient contrast and descriptive text for wickets and boundaries. Return focus to the trigger after closing a dialog. Respect reduced motion. Keep chat and rapid feed updates out of the live region used for score announcements.
 
-### Optional mobile features
+### Mobile features in the production build
 
 - **Offline PWA** stores the public app shell in Cache Storage and a consistent public scorecard with timestamp and cursor in IndexedDB. Exclude private responses and credentials. Disable submissions offline and synchronize on return.
 - **Wicket push** requires an explicit opt-in and an unsubscribe control. Store subscriptions, remove expired ones and deduplicate notifications by match and ball sequence per subscriber. Open the corresponding match from a notification.
@@ -543,7 +549,7 @@ Use semantic controls, keyboard-operable tabs, visible focus, labeled inputs, su
 
 ## Deployment and operations
 
-The root Dockerfile builds `frontend/` and `backend/` in isolated stages. Each runs `npm ci` against its own lockfile. The final `app` image copies the built Vite assets to `/backend/dist/web`, where Express serves them beside `/api` and `/ws`. Keep the API awake so `demo` runs without viewers. The optional development override instead runs separate source watchers and keeps the browser on Vite.
+The root Dockerfile builds `frontend/` and `backend/` in isolated stages. Each runs `npm ci` against its own lockfile. The final `app` image copies the built Vite assets to `/backend/dist/web`, where Express serves them beside `/api` and `/ws`. The [free Render configuration](plan.md#free-render-setup) can sleep without viewers. `demo` resumes when Express restarts. The optional development override instead runs separate source watchers and keeps the browser on Vite.
 
 Reserve database capacity for the match writer and separate concurrency limits for model calls. With one API process the dispatcher delivers directly to local rooms. Start with the [setup and smoke checks](plan.md#setup-and-smoke-checks).
 
@@ -563,9 +569,9 @@ Native Node scripts load the backend file when present. Vite reads proxy setting
 
 Compose reads optional per-service env files at runtime. Explicit service settings take precedence for container networking. To change published ports supply `PORT` or `DEV_PORT` in the shell launching Compose. Set `POSTGRES_PASSWORD` there before initializing a new volume, using a URL-safe value. Changing it later does not rotate a stored database password.
 
-Set `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` only in the backend environment. See [model configuration](plan.md#model-configuration) for behavior and costs. Reserve `REDIS_URL`, `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` for later milestones. Only the push public key is shared with the browser.
+Set `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` only in the backend environment. See [model configuration](plan.md#model-configuration) for behavior and costs. Use `LLM_CACHE_OUTCOMES=true` for the free demo. The server creates a VAPID identity in PostgreSQL when first requested. Only the public key is shared with the browser.
 
-Use deployment secrets for private values. Exclude session tokens, connection strings, provider keys and chat bodies from logs. Budget for [34,560 commentary jobs per day](#worker-recovery) plus retries and interactive requests at the proposed pace.
+Use deployment secrets for private values. Exclude session tokens, connection strings, provider keys and chat bodies from logs. Budget for [43,200 commentary jobs per day](#worker-recovery) plus retries and interactive requests at the proposed pace.
 
 ### Two-instance extension
 
@@ -599,7 +605,7 @@ A fan can reconnect to either API. Recover from the saved sequence in PostgreSQL
 
 ### Capacity at 100,000 fans
 
-A 1 KB frame to 100,000 fans is about 100 MB per ball before protocol overhead. At 2.5 seconds per ball that averages 40 MB/s, with the full burst due within one second. Chat and commentary add traffic. These are estimates. Use the [live delivery baseline](plan.md#live-delivery-baseline) for measured results.
+A 1 KB frame to 100,000 fans is about 100 MB per ball before protocol overhead. At two seconds per ball that averages 50 MB/s, with the full burst due within one second. Chat and commentary add traffic. These are estimates. Use the [live delivery baseline](plan.md#live-delivery-baseline) for measured results.
 
 Measure open connections, memory per socket, egress, event-loop delay and reconnect bursts first. Split fans across gateways, cache recent replay ranges, stagger reconnects and monitor prediction lock waits. At scale send the top ranks to the room and load individual positions separately. Partition history as needed while retaining complete replay.
 

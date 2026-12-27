@@ -1,6 +1,6 @@
 # Execution flow
 
-**Latest verification** — [B005](bugs/B005-windows-watch.md) covers native Windows startup and recovery. Vite on 5173 forwards HTTP and WebSocket traffic to Express on 3100. Express reads the local PostgreSQL connection from the backend environment.
+**Local development** — [B005](bugs/B005-windows-watch.md) covers native Windows startup and recovery. Vite on 5173 forwards HTTP and WebSocket traffic to Express on 3100. Express reads the local PostgreSQL connection from the backend environment.
 
 ## Build and development paths
 
@@ -18,7 +18,7 @@
 
 ## Demo and HTTP replay
 
-1. `backend/src/main.ts` starts `startScheduler()` in `backend/src/scheduler.ts`. Each poll awaits `tick()` in `backend/src/database/matches.ts`. A non-due match produces no event.
+1. `backend/src/main.ts` starts `startScheduler()` in `backend/src/scheduler.ts`. Each poll awaits `tick()` in `backend/src/database/matches.ts`. A non-due match produces no event. The writer schedules the next automatic delivery two seconds after its update. See [B006](bugs/B006-simulator-gap.md).
 2. `tick()` locks the due row, reads state, calls `simulate()` and `deliver()` in `backend/src/domain/cricket.ts` and adds one sequence number. `deliver()` returns the closing event separately from the next state.
 3. Insert into `balls` and update `matches` in one transaction. A failed update rolls back both. Only after commit may the scheduler report a sequence.
 4. Express routes in `backend/src/app.ts` call `matches()`, `snapshot()` or `head()` and `range()`. Replay captures the head once and streams ascending batches of 256. The snapshot includes both team lineups and at least the latest 80 deliveries when available. It retains the full current game and previous finish through its captured head.
@@ -53,4 +53,18 @@
 
 ## Free model settings
 
-`main.ts` passes the interval from the backend environment to `startCommentary`. A positive value runs only the newest-job loop with a cooldown after a request. Older jobs remain pending. `createModel` in `model.ts` passes the optional short-answer setting to OpenRouter. Chat and Ask bypass the background timer.
+`main.ts` passes the interval and reuse flag from the backend environment to `startCommentary`. The free demo uses zero interval with reuse enabled. A positive value runs only the newest-job loop with a cooldown after a request. Older jobs remain pending. `createModel` in `model.ts` passes the optional short-answer setting to OpenRouter. Chat and Ask bypass the background timer.
+
+## Delivery coverage, summaries and notifications
+
+- `database/matches.ts → tick` inserts a commentary job, queues an innings summary on a transition and calls `database/wickets.ts → queueWicket` on dismissal. They commit with the delivery. The live socket path waits for no network provider.
+- `main.ts → startCommentary → runJob` and `startSummaries → runSummary` claim jobs independently. In reuse mode, `database/choices.ts → choose` looks up the validated choice, shares in-flight work in one process and reserves a database budget slot on a miss. `summaries.ts → summarize` rebuilds the selected facts from stored deliveries. `storeSummary` checks ownership before the outbox publishes `innings_summary`. The snapshot returns the latest two by closing sequence. `useMatch → mergeSummaries → Highlights` handles live and catch-up updates.
+- `Wickets.tsx` requests permission on a signed-in click. `registerWickets` returns only the public key for PushManager and records the browser endpoint. `startWickets → sendAlerts` leases queued rows, signs an empty push and retires expired subscriptions. `scripts/notifications.js` consumes the device inbox on wake, displays the score and focuses or opens the match on click.
+
+## Production browser path
+
+`frontend/scripts/build-worker.mjs` writes icons and versions the public shell after Vite builds. `main.tsx` registers `sw.js` in production. The worker handles only allowlisted assets. `useMatch → offline.ts` restores a public card and saves snapshots as the contiguous cursor changes. Going online calls `synchronize` before opening the socket. `Ask → Voice` places speech in the input. Only the form submission sends the question to the API.
+
+## Release verification
+
+`backend/tests/fixture.ts → isolatedDatabase` runs registered `beforeEnd` callbacks before closing the pool and dropping its own schema. `tests/integrated.mjs` runs the simulator and delayed model in an isolated schema. `tests/live.mjs` measures the running service, compares sequences with HTTP, then verifies a separate socket reconnect. With `BASE_URL` it bounds clock offset using `X-Server-Time` on health. In the browser `useMatch` uses the snapshot timestamp to reduce clock-skew errors in the status indicator.

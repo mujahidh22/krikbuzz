@@ -1,0 +1,33 @@
+# One Docker service serves the UI, API and WebSocket on the same origin.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-postgres
+          property: connectionString
+      - key: LLM_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: LLM_MODEL
+        value: nvidia/nemotron-3.5-lightning:free
+      - key: LLM_REASONING_EFFORT
+        value: "none"
+      - key: LLM_CACHE_OUTCOMES
+        value: "true"
+      - key: LLM_COMMENTARY_INTERVAL_MS
+        value: "0"
+      - key: LLM_API_KEY
+        sync: false
+
+databases:
+  - name: krikbuzz-postgres
+    plan: free
+    region: singapore
+    databaseName: krikbuzz
+    postgresMajorVersion: "18"
+    ipAllowList: []

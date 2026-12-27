@@ -5,6 +5,8 @@
 - [B003 · Browser offline status](bugs/B003-offline-status.md)
 - [B004 · Long game scorecard](bugs/B004-scorecard-window.md)
 - [B005 · Windows development server restarts](bugs/B005-windows-watch.md)
+- [B006 · Demo delivery gap](bugs/B006-simulator-gap.md)
+- [B007 · Fixture shutdown](bugs/B007-fixture-shutdown.md)
 
 Track environment limitations in [Handover](Handover.md).
 

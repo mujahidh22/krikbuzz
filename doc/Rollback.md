@@ -30,3 +30,11 @@
 **F008 free model** — Baseline `c01929a`. Clear `LLM_MODEL` in the ignored backend environment and recreate only the app to stop provider calls. Preserve the database and pending jobs. To restore full processing on a higher-capacity endpoint, remove the interval and optional effort settings after checking the backlog. Recheck health, the live cursor and moderation status.
 
 **Native Windows run and B005** — Baseline `52d5278`. Stop only the project’s frontend and backend processes after checking their command lines and listening ports. Leave the PostgreSQL service and both databases intact. To return to the bundled app, run `docker compose up --build --wait` and check health and its own match cursor. The local and Compose histories are separate.
+
+**F010–F015** — Baseline `223051a`. Stop the affected app. Revert the release changes in Git and rebuild both projects together. Keep migrations 007 and 008 installed, the schema ledger, local configuration, signing key and all ball history. The earlier server ignores the extra tables. Recheck health, sequence continuity, fan-out, prediction locking and commentary. Reconcile any innings completed while the older server ran before re-enabling summaries.
+
+If only the worker needs rollback, serve the previous working shell with a changed worker hash, or serve a temporary unregistering worker at `/sw.js` clearing only `krikbuzz-shell-*` and reloading open tabs. Restoring a build without a worker can leave installed clients on the cached version. For a notification incident disable the sender and re-check opt-out. On Render roll back the web service revision while preserving the database. Export data before any database replacement or expiry.
+
+**B006** — Baseline `223051a`. If the two-second cadence causes a resource regression, restore just the schedule interval in `backend/src/database/matches.ts` and restart. Rerun both timed harnesses. Recheck the three-second maximum under load before accepting a release.
+
+**B007** — To undo the test lifecycle change, restore `backend/tests/fixture.ts`, `http.ts`, `assistant.test.ts` and `hub.test.ts` from `223051a` together. Rerun the PostgreSQL suite and inspect logs during shutdown. No production schema or runtime is affected.
