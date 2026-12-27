@@ -1,3 +1,4 @@
+import { registerWickets } from "./wickets.ts"
 import express from "express"
 import { once } from "node:events"
 import type { Pool } from "pg"
@@ -14,18 +15,20 @@ import type { Ball } from "./domain/cricket.ts"
 
 export function createApp(db: Pool, publish: (ball: Ball) => void = () => {}, model?: Model) {
   const app = express()
+  if (process.env.RENDER==="true") app.set("trust proxy",1)
   app.disable("x-powered-by")
   app.use(express.json({limit:"8kb"}))
   registerAuth(app, db, publish)
   registerPredictions(app,db)
   registerChat(app,db,model)
   registerAsk(app,db,model)
-  app.get("/api/health", (_req, res) => res.json(health))
+  registerWickets(app,db)
+  app.get("/api/health", (_req, res) => res.set("Cache-Control","no-store").set("X-Server-Time",String(Date.now())).json(health))
   app.get("/api/matches", async (_req, res) => res.json({ matches: await matches(db) }))
   app.get("/api/matches/:id/snapshot", async (req, res) => {
     const match = await snapshot(db, req.params.id)
     if (!match) return res.status(404).json({ error: { code: "MATCH_NOT_FOUND", message: "Unknown match" } })
-    return res.json(match)
+    return res.set("X-Server-Time",String(Date.now())).json(match)
   })
   app.get("/api/matches/:id/balls/:seq",async(req,res)=>{
     const seq = parseCursor(req.params.seq)

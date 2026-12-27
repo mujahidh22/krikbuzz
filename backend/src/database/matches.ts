@@ -1,6 +1,8 @@
 import type { Pool } from "pg"
 import { demo } from "../contracts/index.ts"
 import { deliver, lineups, opening, predictionTarget, simulate, type Ball, type State, type Outcome } from "../domain/cricket.ts"
+import { queueWicket } from "./wickets.ts"
+import { getSummaries } from "./summaries.ts"
 import { enqueue } from "./events.ts"
 import { transaction } from "./index.ts"
 
@@ -46,7 +48,7 @@ export async function snapshot(db: Pool, id: string) {
     balls.push(...chunk)
     cursor = chunk.at(-1)!.seq
   }
-  return { ...current, lineups, balls }
+  return { ...current, lineups, balls, summaries:await getSummaries(db,id,current.lastSeq) }
 }
 
 export function tick(db: Pool, pick: (s: State) => Outcome = simulate, manualId?: string) {
@@ -63,9 +65,13 @@ export function tick(db: Pool, pick: (s: State) => Outcome = simulate, manualId?
       "INSERT INTO balls(match_id,seq,cycle,innings,over_no,attempt,payload) VALUES ($1,$2,$3,$4,$5,$6,$7)",
       [row.id, seq, event.cycle, event.innings, event.over, event.delivery, ball])
     await client.query(
-      "UPDATE matches SET state=$1, last_seq=$2, next_tick_at=clock_timestamp()+interval '2.5 seconds' WHERE id=$3",
+      "UPDATE matches SET state=$1, last_seq=$2, next_tick_at=clock_timestamp()+interval '2 seconds' WHERE id=$3",
       [next, seq, row.id])
     await client.query("INSERT INTO commentary_jobs(match_id,seq) VALUES ($1,$2)",[row.id,seq])
+    if (ball.wicket) await queueWicket(client,row.id,seq)
+    if (ball.transition) await client.query(
+      "INSERT INTO innings_summaries(match_id,cycle,innings,closing_seq) VALUES ($1,$2,$3,$4)",
+      [row.id,ball.cycle,ball.innings,seq])
     if (ball.overDone || ball.transition)
       await enqueue(client,row.id,{type:"leaderboard",cycle:ball.cycle,closingSeq:seq})
     return ball

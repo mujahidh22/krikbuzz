@@ -17,12 +17,12 @@ export async function claim(db: Pool, fresh = false):Promise<Job|undefined> {
   return rows[0]
 }
 
-export function finish(db:Pool,job:Job,text:string) {
+export function finish(db:Pool,job:Job,text:string,source:'model'|'cache'='model') {
   const {matchId,seq} = job.payload
   return transaction(db,async client=>{
     const saved = await client.query(
-      `UPDATE commentary_jobs SET line=$4,owner=NULL WHERE match_id=$1 AND seq=$2 AND owner=$3
-       AND line IS NULL AND due_at>now()`,[matchId,seq,job.owner,text])
+      `UPDATE commentary_jobs SET line=$4,source=$5,owner=NULL WHERE match_id=$1 AND seq=$2 AND owner=$3
+       AND line IS NULL AND due_at>now()`,[matchId,seq,job.owner,text,source])
     if (saved.rowCount) await enqueue(client,matchId,{type:"commentary",ballSeq:seq,text})
     return !!saved.rowCount
   })

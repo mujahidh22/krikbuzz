@@ -1,6 +1,7 @@
 import type { Pool } from "pg"
 import type { Ball } from "./domain/cricket.ts"
 import { claim, finish, reschedule } from "./database/commentary.ts"
+import { choose } from "./database/choices.ts"
 import type { Model } from "./model.ts"
 
 function patterns(b:Ball) {
@@ -15,29 +16,34 @@ function patterns(b:Ball) {
   return ["{striker} adds {runs} runs.","{runs} to {striker} off {bowler}!", "{striker} scores {runs}."]
 }
 
-export async function generate(model: Model, ball:Ball) {
+async function writeLine(model: Model, ball:Ball, cache?:Pool) {
   const {striker,bowler,batRuns,extras,legal,wicket} = ball
   const lines = patterns(ball)
-  const line = await model("commentary",
-    "Write one lively cricket commentary line by choosing an exact template from lines. Preserve braces and placeholders. Return only that template.",
-    {striker,bowler,batRuns,extras,legal,wicket,lines})
-  if (!lines.includes(line)) throw new Error("Unsupported commentary")
-  return line.replace("{bowler}",bowler).replace("{striker}",striker).replace("{runs}",String(batRuns))
+  const prompt = "Choose the most natural cricket commentary line for this delivery. Return one exact template from lines. Preserve braces and placeholders."
+  const input = cache ? {batRuns,extras,legal,wicket:wicket?.kind??null,lines} :
+    {striker,bowler,batRuns,extras,legal,wicket,lines}
+  const {text,source} = await choose(cache,{task:"commentary",prompt,input},
+    ()=>model("commentary",prompt,input),value=>lines.includes(value))
+  return {source,text:text.replace("{bowler}",bowler).replace("{striker}",striker).replace("{runs}",String(batRuns))}
 }
 
-export async function runJob(db:Pool,model:Model,fresh=false) {
+export async function generate(model: Model, ball:Ball) {
+  return (await writeLine(model,ball)).text
+}
+
+export async function runJob(db:Pool,model:Model,fresh=false,reuse=false) {
   const job = await claim(db,fresh)
   if (!job) return "idle"
   try {
-    const text = await generate(model,job.payload)
-    return await finish(db,job,text) ? "done" : "expired"
+    const {text,source} = await writeLine(model,job.payload,reuse?db:undefined)
+    return await finish(db,job,text,source) ? "done" : "expired"
   } catch {
     await reschedule(db,job)
     return "retry"
   }
 }
 
-export function startCommentary(db:Pool,model?:Model,intervalMs=0) {
+export function startCommentary(db:Pool,model?:Model,intervalMs=0,reuse=false) {
   if (!model) return ()=>{}
   if (!Number.isSafeInteger(intervalMs) || intervalMs<0 || intervalMs>2147483647)
     throw new Error("Invalid LLM_COMMENTARY_INTERVAL_MS")
@@ -47,8 +53,9 @@ export function startCommentary(db:Pool,model?:Model,intervalMs=0) {
   async function work(slot:number) {
     let delay = 500
     try {
-      const outcome = await runJob(db,model!,slot===0)
+      const outcome = await runJob(db,model!,slot===0,reuse)
       if (outcome==="retry") delay = 5000
+      if (outcome==="done" && reuse) delay = 50
       if (outcome!=="idle") delay = Math.max(delay,intervalMs)
     } catch { delay=5000; console.error("Commentary worker unavailable, retrying") }
     if (!stopped) timers[slot] = setTimeout(work,delay,slot)

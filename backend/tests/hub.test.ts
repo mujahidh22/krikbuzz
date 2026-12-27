@@ -11,7 +11,7 @@ test("hub replays in order then handles live, duplicate and missed notifications
   const pool = await isolatedDatabase(t)
   const server = createServer()
   const hub = attachHub(server, pool)
-  t.after(() => { hub.close(); server.close() })
+  pool.beforeEnd(() => { hub.close(); server.close() })
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   const address = server.address()
@@ -61,7 +61,7 @@ test("commits during a paused replay arrive in order while a slow fan is isolate
     }
     return range(db, id, since, through)
   })
-  t.after(() => { resume.resolve(); hub.close(); server.close() })
+  pool.beforeEnd(() => { resume.resolve(); hub.close(); server.close() })
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   const address = server.address()
@@ -78,7 +78,7 @@ test("commits during a paused replay arrive in order while a slow fan is isolate
   const slow = new WebSocket(base + 45)
   await once(slow, "open")
   slow.pause()
-  t.after(() => slow.terminate())
+  pool.beforeEnd(() => slow.terminate())
   const fan = new WebSocket(base + 41)
   const received: number[] = []
   const finished = Promise.withResolvers<void>()
@@ -103,7 +103,7 @@ test("a stalled reader exceeds the queue limit without stalling another viewer o
     await db.query("INSERT INTO matches(id,teams) SELECT 'second',teams FROM matches WHERE id='demo'")
     const server = createServer()
     const hub = attachHub(server, db)
-    t.after(() => { hub.close(); server.close() })
+    db.beforeEnd(() => { hub.close(); server.close() })
     server.listen(0, "127.0.0.1")
     await once(server,"listening")
     const addr = server.address()
@@ -113,7 +113,7 @@ test("a stalled reader exceeds the queue limit without stalling another viewer o
     const active = new WebSocket(base+"demo")
     const other = new WebSocket(base+"second")
     const clients = [slow, active, other]
-    t.after(() => clients.forEach(s => s.terminate()))
+    db.beforeEnd(() => clients.forEach(s => s.terminate()))
     await Promise.all(clients.map(s => once(s,"open")))
     const isolated: string[] = []
     other.on("message", data => isolated.push(data.toString()))

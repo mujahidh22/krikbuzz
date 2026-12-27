@@ -12,7 +12,7 @@ export async function fixture(t: TestContext, model?: Model) {
   const server = createServer()
   const hub = attachHub(server, db)
   server.on("request", createApp(db,hub.publish,model))
-  t.after(() => { hub.close(); server.close() })
+  db.beforeEnd(() => { hub.close(); server.close() })
   server.listen(0,"127.0.0.1")
   await once(server,"listening")
   const address = server.address()

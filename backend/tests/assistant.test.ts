@@ -17,7 +17,7 @@ test("a free-tier interval samples the newest ball and leaves the backlog pendin
     calls++
     return (input as {lines:string[]}).lines[0]
   },3600000)
-  t.after(stop)
+  db.beforeEnd(stop)
   while (!(await range(db,"demo",1,2))[0].commentary) {
     await new Promise(resolve=>setTimeout(resolve,20))
   }

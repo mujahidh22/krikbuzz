@@ -11,11 +11,14 @@ export async function isolatedDatabase(t: TestContext) {
     connectionString: process.env.DATABASE_URL,
     options: "-c search_path=" + name
   })
+  // Node runs test.after callbacks in registration order. Close dependents first.
+  const cleanup: Array<()=>void> = []
   t.after(async () => {
+    for (const stop of cleanup.reverse()) stop()
     await pool.end()
     await admin.query("DROP SCHEMA " + name + " CASCADE")
     await admin.end()
   })
   await initialize(pool)
-  return pool
+  return Object.assign(pool,{beforeEnd(stop:()=>void){cleanup.push(stop)}})
 }

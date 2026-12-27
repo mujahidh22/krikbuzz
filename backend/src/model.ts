@@ -1,6 +1,6 @@
 import { Problem } from "./contracts/validation.ts"
 
-type Task = "moderation" | "intent" | "commentary"
+type Task = "moderation" | "intent" | "commentary" | "summary"
 export type Model = (task:Task, system:string, input:object) => Promise<string>
 export const unavailable = () => new Problem(503,"MODEL_UNAVAILABLE","The match assistant is unavailable. Please try again later.")
 
@@ -10,7 +10,7 @@ export function createModel(env: Record<string,string|undefined> = process.env):
   const url = new URL(base.replace(/\/+$/,"")+"/chat/completions")
   const local = ["localhost","127.0.0.1","[::1]"].includes(url.hostname)
   if ((!local && (url.protocol!=="https:" || !key)) || url.username || url.password) return
-  const pending = {moderation:0,intent:0,commentary:0}
+  const pending = {moderation:0,intent:0,commentary:0,summary:0}
   return async (task,system,input) => {
     if (pending[task] >= (task==="commentary"?2:8)) throw unavailable()
     pending[task]++
